@@ -12,11 +12,13 @@ class PushButtonView {
     int row;
     string label;
     bool pressed;
+    bool fourPin;
 
     Vector2f centerPos() const;
 
 public:
-    PushButtonView(BreadboardView& b, Font& f, int column, int rowIndex, const string& text, bool isPressed = false);
+    PushButtonView(BreadboardView& b, Font& f, int column, int rowIndex,
+                   const string& text, bool isPressed = false, bool isFourPin = false);
 
     void setPressed(bool isPressed);
     bool isPressed() const;

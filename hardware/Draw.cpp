@@ -13,6 +13,16 @@ void drawRect(RenderTarget& target, float x, float y, float w, float h, Color co
     target.draw(rect);
 }
 
+// Draw a filled rectangle with an outline border
+void drawRectOutline(RenderTarget& target, float x, float y, float w, float h, Color fill, Color outline, float thickness) {
+    RectangleShape rect({w, h});
+    rect.setPosition({x, y});
+    rect.setFillColor(fill);
+    rect.setOutlineColor(outline);
+    rect.setOutlineThickness(thickness);
+    target.draw(rect);
+}
+
 // Draw a filled circle centered at (x, y) using SFML's CircleShape
 void drawCircle(RenderTarget& target, float x, float y, float radius, Color color) {
     CircleShape circle(radius);

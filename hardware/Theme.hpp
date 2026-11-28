@@ -97,12 +97,13 @@ const Color DOT_COLOR(30, 32, 38);
 const Color LABEL_COLOR(225, 225, 230);
 const Color NUMBER_COLOR(90, 90, 90);
 
-// Wire Colors
+// Wire Colors (RGB + Black + White, plus Yellow for legacy preview)
 const Color RED_WIRE(220, 50, 47);
-const Color BLACK_WIRE(35, 35, 40);
-const Color YELLOW_WIRE(240, 190, 40);
-const Color BLUE_WIRE(50, 120, 230);
 const Color GREEN_WIRE(40, 170, 90);
+const Color BLUE_WIRE(50, 120, 230);
+const Color BLACK_WIRE(35, 35, 40);
+const Color WHITE_WIRE(238, 240, 244);
+const Color YELLOW_WIRE(240, 190, 40);
 
 // LED State Colors (Lit vs Unlit)
 const Color LED_RED_ON(255, 70, 70);
@@ -113,3 +114,5 @@ const Color LED_YELLOW_ON(255, 225, 70);
 const Color LED_YELLOW_OFF(120, 105, 40);
 const Color LED_BLUE_ON(90, 160, 255);
 const Color LED_BLUE_OFF(40, 65, 120);
+const Color LED_WHITE_ON(250, 252, 255);
+const Color LED_WHITE_OFF(130, 134, 142);
