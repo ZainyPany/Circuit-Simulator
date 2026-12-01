@@ -14,7 +14,7 @@
 int main() {
     ContextSettings settings;
     settings.antiAliasingLevel = 8;
-    RenderWindow window(VideoMode({960, 430}), "Hardware UI Showcase (Half Breadboard)",
+    RenderWindow window(VideoMode({960, 430}), "Hardware UI Showcase (Breadboard)",
                         Style::Default, State::Windowed, settings);
     window.setFramerateLimit(60);
 
@@ -105,7 +105,7 @@ int main() {
         buzzer.draw(window);
 
         drawText(window, font,
-                 "Half Breadboard Hardware Showcase | Click any switch, button, LED, 7-seg, or buzzer to test UI",
+                 "Breadboard Hardware Showcase | Click any switch, button, LED, 7-seg, or buzzer to test UI",
                  11, Color(190, 195, 205), 480, 405);
 
         window.display();
