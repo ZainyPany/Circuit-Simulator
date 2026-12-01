@@ -124,7 +124,7 @@ int main() {
             }
 
             if (auto key = event->getIf<sf::Event::KeyPressed>()) {
-                if (key->code == sf::Keyboard::Key::Escape) {
+                if (key->code == sf::Keyboard::Key::Escape) 
                     anchoredPin = nullptr;
                 } else if (key->code == sf::Keyboard::Key::Backspace ||
                            key->code == sf::Keyboard::Key::Z) {

@@ -9,7 +9,7 @@ class PowerSupplyUnit : public Component {
 public:
     bool enabled;
 
-    explicit PowerSupplyUnit(sf::Vector2f position);
+     PowerSupplyUnit(sf::Vector2f position);
 
     void toggle();
     void evaluate(bool powerOn) override;
