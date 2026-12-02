@@ -169,6 +169,35 @@
           <mxGeometry y="24" width="175" height="68" as="geometry" />
         </mxCell>
 
+        <!-- MSI & Sequential Modules (under DipIC, clean vertical stack at x=420..620) -->
+        <mxCell id="cls_Mux" value="Mux2to1 (2:1 MUX)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="425" y="600" width="195" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Mux_m" value="+ evaluate() : void (override)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=10;fontColor=#000000;" vertex="1" parent="cls_Mux">
+          <mxGeometry y="24" width="195" height="34" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_Demux" value="Demux1to2 (1:2 DEMUX)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="425" y="675" width="195" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Demux_m" value="+ evaluate() : void (override)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=10;fontColor=#000000;" vertex="1" parent="cls_Demux">
+          <mxGeometry y="24" width="195" height="34" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_ShiftReg" value="ShiftRegister4 (4-Bit SIPO)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="425" y="750" width="195" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_ShiftReg_m" value="- bits[4], prevClkHigh : bool&#xa;+ latchClockEdge() : void&#xa;+ evaluate() : void (override)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=10;fontColor=#000000;" vertex="1" parent="cls_ShiftReg">
+          <mxGeometry y="24" width="195" height="58" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_SevenSeg" value="SevenSegmentDisplay" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="425" y="850" width="195" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_SevenSeg_m" value="- value : int; segments[7] : bool&#xa;+ isSegmentOn(i) : bool&#xa;+ evaluate() : void (override)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=10;fontColor=#000000;" vertex="1" parent="cls_SevenSeg">
+          <mxGeometry y="24" width="195" height="58" as="geometry" />
+        </mxCell>
+
         <!-- ==================== SECTION 2: ENGINE, WIRING, POWER & TRUTH TABLE ==================== -->
 
         <!-- Wire -->
@@ -335,6 +364,20 @@
         </mxCell>
         <mxCell id="e_clk_sw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;strokeWidth=1.4;strokeColor=#000000;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="cls_ClockSource" target="cls_Switch">
           <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="922" y="755" /><mxPoint x="815" y="755" /></Array></mxGeometry>
+        </mxCell>
+
+        <!-- Mux2to1, Demux1to2, ShiftRegister4, SevenSegmentDisplay -> Component (clean spine x=395 up to bus y=365) -->
+        <mxCell id="e_mux_comp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.3;strokeColor=#000000;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="cls_Mux" target="cls_Component">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="395" y="629" /><mxPoint x="395" y="365" /><mxPoint x="590" y="365" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e_dmx_comp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.3;strokeColor=#000000;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="cls_Demux" target="cls_Component">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="395" y="704" /><mxPoint x="395" y="365" /><mxPoint x="590" y="365" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e_sr_comp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.3;strokeColor=#000000;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="cls_ShiftReg" target="cls_Component">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="395" y="791" /><mxPoint x="395" y="365" /><mxPoint x="590" y="365" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e_seg_comp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.3;strokeColor=#000000;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="cls_SevenSeg" target="cls_Component">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="395" y="891" /><mxPoint x="395" y="365" /><mxPoint x="590" y="365" /></Array></mxGeometry>
         </mxCell>
 
         <!-- ==================== EDGES: COMPOSITION, AGGREGATION & DEPENDENCY ==================== -->

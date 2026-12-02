@@ -28,9 +28,9 @@ void SideMenu::buildLayout() {
         h.isHeader = true;
         h.label = title;
         h.kind = ComponentKind::PushButton;
-        h.bounds = sf::FloatRect({x, y}, {fullW, 18.0f});
+        h.bounds = sf::FloatRect({x, y}, {fullW, 16.0f});
         items.push_back(h);
-        y += 21.0f;
+        y += 18.0f;
     };
 
     auto addGrid = [&](const std::vector<ComponentKind>& kinds) {
@@ -41,13 +41,13 @@ void SideMenu::buildLayout() {
             item.isHeader = false;
             item.label = ComponentFactory::displayName(kinds[i]);
             item.kind = kinds[i];
-            item.bounds = sf::FloatRect({bx, y}, {halfW, 25.0f});
+            item.bounds = sf::FloatRect({bx, y}, {halfW, 23.0f});
             items.push_back(item);
             if (col == 1 || i + 1 == kinds.size()) {
-                y += 28.0f;
+                y += 26.0f;
             }
         }
-        y += 6.0f;
+        y += 4.0f;
     };
 
     addHeader("INPUTS");
@@ -72,11 +72,17 @@ void SideMenu::buildLayout() {
         ComponentKind::IC74266
     });
 
+    addHeader("MODULES");
+    addGrid({
+        ComponentKind::Mux2to1, ComponentKind::Demux1to2,
+        ComponentKind::ShiftRegister4
+    });
+
     addHeader("OUTPUTS");
     addGrid({
-        ComponentKind::RedLED,    ComponentKind::GreenLED,
-        ComponentKind::BlueLED,   ComponentKind::YellowLED,
-        ComponentKind::LogicProbe
+        ComponentKind::RedLED,     ComponentKind::GreenLED,
+        ComponentKind::BlueLED,    ComponentKind::YellowLED,
+        ComponentKind::LogicProbe, ComponentKind::SevenSegment
     });
 }
 

@@ -1,4 +1,5 @@
 #include "grid_sim/model/CircuitGrid.hpp"
+#include "grid_sim/model/AdvancedModules.hpp"
 #include "grid_sim/model/IODevices.hpp"
 
 // Initializes an empty 5x5 grid with all cells set to nullptr and runs an initial simulation pass.
@@ -169,13 +170,33 @@ void CircuitGrid::simulate() {
         }
     }
 
-    // 2. Iteratively propagate wires and evaluate components
+    // 2. Iteratively propagate wires and evaluate combinational components
     for (int pass = 0; pass < 12; ++pass) {
         for (std::size_t i = 0; i < components.size(); ++i) {
             components[i]->evaluate();
         }
         for (std::size_t w = 0; w < wires.size(); ++w) {
             wires[w]->propagate();
+        }
+    }
+
+    // 2b. Latch rising-edge sequential ShiftRegister4 components once per step, then propagate their new Q0..Q3
+    bool anyShiftReg = false;
+    for (std::size_t i = 0; i < components.size(); ++i) {
+        ShiftRegister4* sr = dynamic_cast<ShiftRegister4*>(components[i].get());
+        if (sr != nullptr) {
+            sr->latchClockEdge();
+            anyShiftReg = true;
+        }
+    }
+    if (anyShiftReg) {
+        for (int pass = 0; pass < 6; ++pass) {
+            for (std::size_t i = 0; i < components.size(); ++i) {
+                components[i]->evaluate();
+            }
+            for (std::size_t w = 0; w < wires.size(); ++w) {
+                wires[w]->propagate();
+            }
         }
     }
 

@@ -2,6 +2,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include "grid_sim/model/AdvancedModules.hpp"
 #include "grid_sim/model/CircuitGrid.hpp"
 #include "grid_sim/model/DipIC.hpp"
 #include "grid_sim/model/IODevices.hpp"
@@ -244,12 +245,79 @@ static void testDipICNodeIsolationTruthTable() {
     std::cout << "[PASS] Operator overloading (==, !=, << on Component, Pin, Wire, TruthTableData)\n";
 }
 
+static void testMuxDemuxShiftRegAndSevenSeg() {
+    CircuitGrid grid;
+    std::string err;
+
+    // 1. Test 2:1 MUX + 1:2 DEMUX
+    Component* d0  = grid.placeComponent(ComponentKind::PushButton, 0, 0);
+    Component* d1  = grid.placeComponent(ComponentKind::PushButton, 1, 0);
+    Component* sel = grid.placeComponent(ComponentKind::PushButton, 2, 0);
+    Component* mux = grid.placeComponent(ComponentKind::Mux2to1,    0, 1);
+    Component* dmx = grid.placeComponent(ComponentKind::Demux1to2,  0, 2);
+
+    assert(grid.addWire(d0->getPin(0),  mux->getPin(0), err) != nullptr);
+    assert(grid.addWire(d1->getPin(0),  mux->getPin(1), err) != nullptr);
+    assert(grid.addWire(sel->getPin(0), mux->getPin(2), err) != nullptr);
+    assert(grid.addWire(mux->getPin(3), dmx->getPin(0), err) != nullptr);
+    assert(grid.addWire(sel->getPin(0), dmx->getPin(1), err) != nullptr);
+
+    // D0=1, D1=0, SEL=0 -> MUX=1 -> DEMUX Y0=1, Y1=0
+    d0->onClick();
+    grid.simulate();
+    assert(mux->getPin(3)->isHigh() == true);
+    assert(dmx->getPin(2)->isHigh() == true);
+    assert(dmx->getPin(3)->isHigh() == false);
+
+    // SEL=1 -> MUX=D1=0 -> DEMUX Y0=0, Y1=0; then D1=1 -> MUX=1 -> DEMUX Y0=0, Y1=1
+    sel->onClick();
+    d1->onClick();
+    grid.simulate();
+    assert(mux->getPin(3)->isHigh() == true);
+    assert(dmx->getPin(2)->isHigh() == false);
+    assert(dmx->getPin(3)->isHigh() == true);
+
+    // 2. Test 4-bit Shift Register -> 7-Segment Display
+    Component* srData = grid.placeComponent(ComponentKind::PushButton,     3, 0);
+    Component* srClk  = grid.placeComponent(ComponentKind::PushButton,     4, 0);
+    Component* sr     = grid.placeComponent(ComponentKind::ShiftRegister4, 3, 2);
+    Component* seg    = grid.placeComponent(ComponentKind::SevenSegment,   3, 4);
+
+    assert(grid.addWire(srData->getPin(0), sr->getPin(0), err) != nullptr);
+    assert(grid.addWire(srClk->getPin(0),  sr->getPin(1), err) != nullptr);
+    // Wire Q3..Q0 -> B3..B0
+    assert(grid.addWire(sr->getPin(6), seg->getPin(0), err) != nullptr); // Q3 -> B3 (8)
+    assert(grid.addWire(sr->getPin(5), seg->getPin(1), err) != nullptr); // Q2 -> B2 (4)
+    assert(grid.addWire(sr->getPin(4), seg->getPin(2), err) != nullptr); // Q1 -> B1 (2)
+    assert(grid.addWire(sr->getPin(3), seg->getPin(3), err) != nullptr); // Q0 -> B0 (1)
+
+    // Shift in bit '1': set DATA=1, pulse CLK HIGH then LOW -> Q0=1 -> 7-seg displays 1
+    srData->onClick();
+    srClk->onClick(); // rising edge!
+    grid.simulate();
+    srClk->onClick(); // falling edge
+    grid.simulate();
+
+    SevenSegmentDisplay* disp = static_cast<SevenSegmentDisplay*>(seg);
+    assert(disp->getValue() == 1);
+    assert(disp->isSegmentOn(1) == true && disp->isSegmentOn(2) == true && disp->isSegmentOn(0) == false);
+
+    // Shift in bit '0': DATA=0, pulse CLK -> bits become 0010 -> 7-seg displays 2
+    srData->onClick(); // DATA=0
+    srClk->onClick();  // rising edge
+    grid.simulate();
+    assert(disp->getValue() == 2);
+
+    std::cout << "[PASS] MUX 2:1, DEMUX 1:2, 4-bit Shift Register, and 7-Segment Display\n";
+}
+
 int main() {
     testPlacementAndGuardrails();
     testAdjustableSupplyAndWarnings();
     testDipICInSingleCell();
     testNewComponentsWireColorsAndTruthTable();
     testDipICNodeIsolationTruthTable();
+    testMuxDemuxShiftRegAndSevenSeg();
     std::cout << "All grid_sim tests passed!\n";
     return 0;
 }

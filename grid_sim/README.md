@@ -21,12 +21,12 @@ Run from the root `Circuit-Simulator/` folder in **PowerShell** (close any open 
 
 ### Build & Launch GUI
 ```powershell
-g++ -std=c++17 -Wall -Wextra -I. grid_sim/main.cpp grid_sim/model/Pin.cpp grid_sim/model/Component.cpp grid_sim/model/Wire.cpp grid_sim/model/LogicGate.cpp grid_sim/model/Gates.cpp grid_sim/model/IODevices.cpp grid_sim/model/DipIC.cpp grid_sim/model/PowerSupply.cpp grid_sim/model/ComponentFactory.cpp grid_sim/model/CircuitGrid.cpp grid_sim/model/TruthTable.cpp grid_sim/ui/DrawHelpers.cpp grid_sim/ui/SideMenu.cpp grid_sim/ui/PowerSupplyPanel.cpp grid_sim/ui/GridRenderer.cpp grid_sim/ui/SimulatorApp.cpp -lsfml-graphics -lsfml-window -lsfml-system -o grid_sim/grid_sim.exe; .\grid_sim\grid_sim.exe
+g++ -std=c++17 -Wall -Wextra -I. grid_sim/main.cpp grid_sim/model/Pin.cpp grid_sim/model/Component.cpp grid_sim/model/Wire.cpp grid_sim/model/LogicGate.cpp grid_sim/model/Gates.cpp grid_sim/model/IODevices.cpp grid_sim/model/DipIC.cpp grid_sim/model/AdvancedModules.cpp grid_sim/model/PowerSupply.cpp grid_sim/model/ComponentFactory.cpp grid_sim/model/CircuitGrid.cpp grid_sim/model/TruthTable.cpp grid_sim/ui/DrawHelpers.cpp grid_sim/ui/SideMenu.cpp grid_sim/ui/PowerSupplyPanel.cpp grid_sim/ui/GridRenderer.cpp grid_sim/ui/SimulatorApp.cpp -lsfml-graphics -lsfml-window -lsfml-system -o grid_sim/grid_sim.exe; .\grid_sim\grid_sim.exe
 ```
 
 ### Run Headless Unit Tests (Pure C++17 — No SFML)
 ```powershell
-g++ -std=c++17 -Wall -Wextra -Wpedantic -I. grid_sim/tests/grid_test.cpp grid_sim/model/Pin.cpp grid_sim/model/Component.cpp grid_sim/model/Wire.cpp grid_sim/model/LogicGate.cpp grid_sim/model/Gates.cpp grid_sim/model/IODevices.cpp grid_sim/model/DipIC.cpp grid_sim/model/PowerSupply.cpp grid_sim/model/ComponentFactory.cpp grid_sim/model/CircuitGrid.cpp grid_sim/model/TruthTable.cpp -o grid_sim/grid_test.exe; .\grid_sim\grid_test.exe
+g++ -std=c++17 -Wall -Wextra -Wpedantic -I. grid_sim/tests/grid_test.cpp grid_sim/model/Pin.cpp grid_sim/model/Component.cpp grid_sim/model/Wire.cpp grid_sim/model/LogicGate.cpp grid_sim/model/Gates.cpp grid_sim/model/IODevices.cpp grid_sim/model/DipIC.cpp grid_sim/model/AdvancedModules.cpp grid_sim/model/PowerSupply.cpp grid_sim/model/ComponentFactory.cpp grid_sim/model/CircuitGrid.cpp grid_sim/model/TruthTable.cpp -o grid_sim/grid_test.exe; .\grid_sim\grid_test.exe
 ```
 
 ---
@@ -47,6 +47,7 @@ Shared state (`id`, `label`, `gridRow`, `gridCol`, `pins`, `health`) and helpers
   - `LogicGate : public Component` (`model/LogicGate.hpp`)
   - `DipIC : public Component` (`model/DipIC.hpp`)
   - `IONode : public Component` (`model/IODevices.hpp`)
+  - `Mux2to1`, `Demux1to2`, `ShiftRegister4`, `SevenSegmentDisplay` (`model/AdvancedModules.hpp`)
 - **Level 2 → Level 3 (from `LogicGate` in `model/Gates.hpp`):**
   - `AndGate`, `OrGate`, `NotGate`, `NandGate`, `NorGate`, `XorGate`, `XnorGate`
 - **Level 2 → Level 3 → Level 4 (from `IONode` in `model/IODevices.hpp`):**
@@ -297,6 +298,14 @@ Objects hold raw pointers to objects owned elsewhere; destroying the holder neve
 | `DipIC::buildInternalStructure()` | Composes internal `LogicGate`s with authentic 74xx datasheet pinouts and creates all 14 pins (`Pin 14=VCC`, `Pin 7=GND`). |
 | `DipIC::getICType()` / `isPowered()` | Returns chip model and live VCC+GND powered flag. |
 | `DipIC::evaluate()` | Checks health + Pin 14 VCC + Pin 7 GND; if powered, evaluates internal gates and drives IC output pins. |
+
+### `grid_sim/model/AdvancedModules.cpp`
+| Function | What It Does |
+|---|---|
+| `Mux2to1::evaluate()` | 2:1 Multiplexer: routes `D1` to `Y` when `SEL=1`, else `D0`. |
+| `Demux1to2::evaluate()` | 1:2 Demultiplexer: routes `IN` to `Y0` (`SEL=0`) or `Y1` (`SEL=1`). |
+| `ShiftRegister4::latchClockEdge()` / `evaluate()` | 4-bit SIPO Shift Register: shifts `DATA` into `Q0..Q3` on rising `CLK` edge (clears on `RST=1`), called once per simulation step. |
+| `SevenSegmentDisplay::evaluate()` | Decodes 4-bit binary input (`B3..B0`, `0..F`) into 7 glowing red LED segments (`a..g`). |
 
 ### `grid_sim/model/PowerSupply.cpp`
 | Function | What It Does |

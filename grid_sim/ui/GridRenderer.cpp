@@ -1,6 +1,7 @@
 #include "grid_sim/ui/GridRenderer.hpp"
 #include <cmath>
 #include <cstdint>
+#include "grid_sim/model/AdvancedModules.hpp"
 #include "grid_sim/model/DipIC.hpp"
 #include "grid_sim/model/IODevices.hpp"
 #include "grid_sim/ui/DrawHelpers.hpp"
@@ -469,8 +470,73 @@ void GridRenderer::drawComponent(sf::RenderWindow& window, const sf::Font& font,
                              body.position.x + body.size.x * 0.5f, center.y + 12.0f);
             const Pin* pin = comp.getPin(0);
             drawPinDot(window, pinPos, pin, pin == wiringStartPin, pin == selectedNodePin, 6.0f);
+        } else if (comp.getDeviceType() == "SEVEN_SEG") {
+            const SevenSegmentDisplay* seg = dynamic_cast<const SevenSegmentDisplay*>(&comp);
+            sf::FloatRect body({cell.position.x + 24.0f, cell.position.y + 20.0f},
+                               {cell.size.x - 36.0f, cell.size.y - 28.0f});
+            for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
+                sf::Vector2f pPos = pinScreenPosition(comp, p);
+                drawThickLine(window, {body.position.x, pPos.y}, pPos, 3.0f, sf::Color(175, 180, 192));
+            }
+            drawBox(window, body, sf::Color(18, 20, 26), sf::Color(140, 150, 170), 1.8f);
+
+            // Draw the 7 LED segments (a, b, c, d, e, f, g) centered inside the display housing
+            float sx = body.position.x + body.size.x * 0.5f;
+            float sy = body.position.y + body.size.y * 0.5f;
+            float segW = 24.0f;
+            float segH = 22.0f;
+            float t = 4.5f;
+
+            sf::FloatRect segRects[7] = {
+                {{sx - segW * 0.5f, sy - segH - t * 0.5f},       {segW, t}}, // a (top)
+                {{sx + segW * 0.5f, sy - segH + t * 0.3f},       {t, segH - t * 0.5f}}, // b (top-right)
+                {{sx + segW * 0.5f, sy + t * 0.3f},              {t, segH - t * 0.5f}}, // c (bot-right)
+                {{sx - segW * 0.5f, sy + segH - t * 0.5f},       {segW, t}}, // d (bottom)
+                {{sx - segW * 0.5f - t, sy + t * 0.3f},          {t, segH - t * 0.5f}}, // e (bot-left)
+                {{sx - segW * 0.5f - t, sy - segH + t * 0.3f},   {t, segH - t * 0.5f}}, // f (top-left)
+                {{sx - segW * 0.5f, sy - t * 0.5f},              {segW, t}}  // g (middle)
+            };
+
+            for (int s = 0; s < 7; ++s) {
+                bool on = (seg != nullptr && seg->isSegmentOn(s));
+                sf::Color col = on ? sf::Color(255, 65, 65) : sf::Color(48, 32, 34);
+                drawBox(window, segRects[s], col, col, 0.0f);
+            }
+
+            for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
+                const Pin* pin = comp.getPin(p);
+                drawPinDot(window, pinScreenPosition(comp, p), pin,
+                           pin == wiringStartPin, pin == selectedNodePin, 5.2f);
+            }
+        } else if (comp.getDeviceType() == "SHIFT_REG") {
+            const ShiftRegister4* sr = dynamic_cast<const ShiftRegister4*>(&comp);
+            sf::FloatRect body({cell.position.x + 18.0f, cell.position.y + 22.0f},
+                               {cell.size.x - 36.0f, cell.size.y - 30.0f});
+            for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
+                sf::Vector2f pPos = pinScreenPosition(comp, p);
+                float edgeX = (comp.getPin(p)->getDirection() == Pin::Direction::Output)
+                              ? (body.position.x + body.size.x) : body.position.x;
+                drawThickLine(window, {edgeX, pPos.y}, pPos, 3.0f, sf::Color(175, 180, 192));
+            }
+            drawBox(window, body, sf::Color(38, 44, 58), sf::Color(150, 175, 210), 1.8f);
+            drawCenteredText(window, font, "SHIFT 4b", 11, sf::Color(235, 240, 250), center.x, center.y - 6.0f);
+
+            std::string bitsStr = "0000";
+            if (sr != nullptr) {
+                bitsStr = std::string(1, sr->getBit(3) ? '1' : '0') +
+                          std::string(1, sr->getBit(2) ? '1' : '0') +
+                          std::string(1, sr->getBit(1) ? '1' : '0') +
+                          std::string(1, sr->getBit(0) ? '1' : '0');
+            }
+            drawCenteredText(window, font, bitsStr, 13, sf::Color(85, 240, 130), center.x, center.y + 12.0f);
+
+            for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
+                const Pin* pin = comp.getPin(p);
+                drawPinDot(window, pinScreenPosition(comp, p), pin,
+                           pin == wiringStartPin, pin == selectedNodePin, 5.0f);
+            }
         } else {
-            // Single Logic Gate (AND, OR, NOT, NAND, NOR, XOR, XNOR)
+            // Single Logic Gate (AND, OR, NOT, NAND, NOR, XOR, XNOR) & MUX / DEMUX
             sf::FloatRect body({cell.position.x + 20.0f, cell.position.y + 23.0f},
                                {cell.size.x - 40.0f, cell.size.y - 42.0f});
             for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
@@ -481,12 +547,14 @@ void GridRenderer::drawComponent(sf::RenderWindow& window, const sf::Font& font,
             }
 
             drawBox(window, body, sf::Color(44, 50, 64), sf::Color(160, 172, 195), 2.0f);
-            drawCenteredText(window, font, comp.getLabel(), 15, sf::Color(240, 244, 252), center.x, center.y + 2.0f);
+            drawCenteredText(window, font, comp.getLabel(),
+                             (comp.getLabel().size() > 5) ? 11u : 15u,
+                             sf::Color(240, 244, 252), center.x, center.y + 2.0f);
 
             for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
                 const Pin* pin = comp.getPin(p);
                 drawPinDot(window, pinScreenPosition(comp, p), pin,
-                           pin == wiringStartPin, pin == selectedNodePin, 6.0f);
+                           pin == wiringStartPin, pin == selectedNodePin, 5.5f);
             }
         }
     }

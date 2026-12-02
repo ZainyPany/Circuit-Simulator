@@ -24,12 +24,17 @@ enum class ComponentKind {
     IC7402,
     IC7486,
     IC74266,
+    // MSI & Sequential Modules
+    Mux2to1,
+    Demux1to2,
+    ShiftRegister4,
     // Outputs
     RedLED,
     GreenLED,
     BlueLED,
     YellowLED,
-    LogicProbe
+    LogicProbe,
+    SevenSegment
 };
 
 // Factory isolating concrete component construction (Dependency Inversion + Open/Closed).
