@@ -1,0 +1,398 @@
+<mxfile host="app.diagrams.net" modified="2026-12-02T11:30:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="grid-sim-uml" name="Circuit Simulator UML Class Diagram">
+    <mxGraphModel dx="1800" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1920" pageHeight="1380" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ==================== LAYER BANNERS ==================== -->
+        <mxCell id="banner_model" value="MODEL LAYER (Pure C++17 — Zero SFML Dependencies)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;align=left;spacingLeft=12;verticalAlign=top;opacity=35;" vertex="1" parent="1">
+          <mxGeometry x="20" y="15" width="1840" height="965" as="geometry" />
+        </mxCell>
+        <mxCell id="banner_ui" value="UI / RENDERING LAYER (SFML 3.0 Only)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=14;align=left;spacingLeft=12;verticalAlign=top;opacity=35;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1005" width="1440" height="335" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== CIRCUIT GRID ==================== -->
+        <mxCell id="cls_CircuitGrid" value="CircuitGrid" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="40" y="55" width="280" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_CircuitGrid_f" value="+ ROWS : int = 5&#xa;+ COLS : int = 5&#xa;- cells[5][5] : Component*&#xa;- components : vector&lt;unique_ptr&lt;Component&gt;&gt;&#xa;- wires : vector&lt;unique_ptr&lt;Wire&gt;&gt;&#xa;- powerSupply : PowerSupply&#xa;- warnings : vector&lt;string&gt;&#xa;- nextWireColorIndex : int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_CircuitGrid">
+          <mxGeometry y="28" width="280" height="118" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_CircuitGrid_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#6c8ebf;" vertex="1" parent="cls_CircuitGrid">
+          <mxGeometry y="146" width="280" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_CircuitGrid_m" value="+ placeComponent(kind, row, col) : Component*&#xa;+ removeComponent(comp) : bool&#xa;+ addWire(a, b, err) : Wire*&#xa;+ removeWire(wire) : bool&#xa;+ tickClocks(dt) : bool&#xa;+ simulate() : void&#xa;+ clearAll() : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_CircuitGrid">
+          <mxGeometry y="152" width="280" height="108" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== COMPONENT (ABSTRACT) ==================== -->
+        <mxCell id="cls_Component" value="&lt;&lt;abstract&gt;&gt;&#xa;Component" style="swimlane;fontStyle=3;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="430" y="55" width="300" height="295" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Component_f" value="- nextId : int (static)&#xa;- id : int&#xa;- label : string&#xa;- deviceType : string&#xa;- gridRow, gridCol : int&#xa;# pins : vector&lt;unique_ptr&lt;Pin&gt;&gt;&#xa;# health : HealthStatus&#xa;# warningMessage : string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_Component">
+          <mxGeometry y="40" width="300" height="118" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Component_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#d6b656;" vertex="1" parent="cls_Component">
+          <mxGeometry y="158" width="300" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Component_m" value="+ evaluate() = 0 : void (pure virtual)&#xa;+ onClick() : void (virtual)&#xa;+ getCellId() : string (&quot;A1&quot;..&quot;E5&quot;)&#xa;+ getInputPins() / getOutputPins() : vector&lt;Pin*&gt;&#xa;+ operator=(Component&amp;&amp;) : Component&amp;&#xa;+ operator==(other) / operator!=(other) : bool&#xa;+ operator&lt;&lt;(os, comp) : ostream&amp; (friend)&#xa;# updateHealthFromInputs() : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_Component">
+          <mxGeometry y="164" width="300" height="131" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== PIN ==================== -->
+        <mxCell id="cls_Pin" value="Pin" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="850" y="55" width="260" height="255" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Pin_f" value="- direction : Direction {Input, Output}&#xa;- role : Role {Signal, Vcc, Gnd}&#xa;- voltage : float&#xa;- driven : bool&#xa;- connectedToGnd : bool&#xa;- label : string&#xa;- owner : Component*" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_Pin">
+          <mxGeometry y="28" width="260" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Pin_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#6c8ebf;" vertex="1" parent="cls_Pin">
+          <mxGeometry y="132" width="260" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Pin_m" value="+ isHigh() / isLow() : bool&#xa;+ isUndefined() / isOvervoltage() : bool&#xa;+ setDigitalState(high) : void&#xa;+ setVoltage(v) / getVoltage() : float&#xa;+ resetInput() : void&#xa;+ getOwner() / setOwner(c) : Component*&#xa;+ operator&lt;&lt;(os, pin) : ostream&amp; (friend)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_Pin">
+          <mxGeometry y="138" width="260" height="117" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== WIRE ==================== -->
+        <mxCell id="cls_Wire" value="Wire" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="55" width="260" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Wire_f" value="- sourcePin : Pin*&#xa;- destinationPin : Pin*&#xa;- colorIndex : int (0..4)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_Wire">
+          <mxGeometry y="28" width="260" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Wire_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#6c8ebf;" vertex="1" parent="cls_Wire">
+          <mxGeometry y="82" width="260" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Wire_m" value="+ canConnect(a, b, reason) : bool (static)&#xa;+ propagate() : void&#xa;+ getSource() / getDestination() : Pin*&#xa;+ getColorIndex() : int&#xa;+ isHigh() / isOvervoltage() : bool&#xa;+ operator==(other) / operator!=(other) : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_Wire">
+          <mxGeometry y="88" width="260" height="132" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== COMPONENT FACTORY ==================== -->
+        <mxCell id="cls_Factory" value="&lt;&lt;factory&gt;&gt;&#xa;ComponentFactory" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="55" width="265" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Factory_m" value="+ create(kind, row, col) : unique_ptr&lt;Component&gt;&#xa;+ displayName(kind) : string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_Factory">
+          <mxGeometry y="38" width="265" height="72" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== LOGIC GATE (ABSTRACT) ==================== -->
+        <mxCell id="cls_LogicGate" value="&lt;&lt;abstract&gt;&gt;&#xa;LogicGate" style="swimlane;fontStyle=3;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="60" y="420" width="270" height="118" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_LogicGate_m" value="+ evaluate() : void (override)&#xa;+ computeOutput(inputs) = 0 : bool (pure virtual)&#xa;+ getOutputPin() : Pin*" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_LogicGate">
+          <mxGeometry y="38" width="270" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== DIP IC ==================== -->
+        <mxCell id="cls_DipIC" value="DipIC (7408 / 7432 / 7404 / 7400 / 7402 / 7486 / 74266)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="390" y="420" width="340" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_DipIC_f" value="- icType : DipICType&#xa;- powered : bool&#xa;- pinMaps : vector&lt;DipGateMap&gt;&#xa;- internalGates : vector&lt;unique_ptr&lt;LogicGate&gt;&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_DipIC">
+          <mxGeometry y="28" width="340" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_DipIC_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#82b366;" vertex="1" parent="cls_DipIC">
+          <mxGeometry y="94" width="340" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_DipIC_m" value="+ isPowered() : bool&#xa;+ getUpstreamInputPinsFor(outPin) : vector&lt;const Pin*&gt;&#xa;+ evaluate() : void (override)&#xa;- buildInternalStructure() : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_DipIC">
+          <mxGeometry y="100" width="340" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== IO NODE (ABSTRACT) ==================== -->
+        <mxCell id="cls_IONode" value="&lt;&lt;abstract&gt;&gt;&#xa;IONode" style="swimlane;fontStyle=3;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="810" y="420" width="220" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_IONode_m" value="+ IONode(type, label, row, col)&#xa;+ ~IONode() (virtual)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_IONode">
+          <mxGeometry y="38" width="220" height="44" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== POWER SUPPLY ==================== -->
+        <mxCell id="cls_PowerSupply" value="PowerSupply" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="380" width="270" height="205" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_PowerSupply_f" value="- channels : vector&lt;PowerChannel&gt; (3 adj + 5V)&#xa;- gndPin : unique_ptr&lt;Pin&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_PowerSupply">
+          <mxGeometry y="28" width="270" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_PowerSupply_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#d79b00;" vertex="1" parent="cls_PowerSupply">
+          <mxGeometry y="70" width="270" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_PowerSupply_m" value="+ toggleChannel(i) / setChannelEnabled(i, on)&#xa;+ setChannelVoltage(i, v) / adjustVoltage(i, d)&#xa;+ getChannelPin(i) : Pin*&#xa;+ getGndPin() : Pin*&#xa;+ getFixed5VOutput() : float&#xa;+ updatePins() : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_PowerSupply">
+          <mxGeometry y="76" width="270" height="129" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== TRUTH TABLE GENERATOR ==================== -->
+        <mxCell id="cls_TruthTable" value="TruthTableGenerator" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="1500" y="380" width="335" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_TruthTable_m" value="+ MAX_INPUTS : size_t = 4&#xa;+ describePinNode(pin) : string&#xa;+ generateForPin(grid, pin) : TruthTableData&#xa;+ updateActiveRow(grid, data) : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_TruthTable">
+          <mxGeometry y="28" width="335" height="102" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_TTData" value="&lt;&lt;struct&gt;&gt;&#xa;TruthTableData" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=36;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="1500" y="555" width="335" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_TTData_m" value="+ targetTitle : string&#xa;+ inputLabels : vector&lt;string&gt; (Cell IDs)&#xa;+ rows : vector&lt;vector&lt;bool&gt;&gt;&#xa;+ outputs : vector&lt;bool&gt;&#xa;+ activeRowIndex : int&#xa;+ operator&lt;&lt;(os, tt) : ostream&amp; (friend)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11;" vertex="1" parent="cls_TTData">
+          <mxGeometry y="36" width="335" height="119" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== CONCRETE GATES (7 SUBCLASSES) ==================== -->
+        <mxCell id="cls_AndGate" value="AndGate" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="40" y="610" width="145" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_AndGate_m" value="+ computeOutput() : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;fontSize=10;" vertex="1" parent="cls_AndGate">
+          <mxGeometry y="24" width="145" height="34" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_OrGate" value="OrGate" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="200" y="610" width="145" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_OrGate_m" value="+ computeOutput() : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;fontSize=10;" vertex="1" parent="cls_OrGate">
+          <mxGeometry y="24" width="145" height="34" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_NotGate" value="NotGate" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="40" y="690" width="145" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_NotGate_m" value="+ computeOutput() : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;fontSize=10;" vertex="1" parent="cls_NotGate">
+          <mxGeometry y="24" width="145" height="34" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_NandGate" value="NandGate" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="200" y="690" width="145" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_NandGate_m" value="+ computeOutput() : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;fontSize=10;" vertex="1" parent="cls_NandGate">
+          <mxGeometry y="24" width="145" height="34" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_NorGate" value="NorGate" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="40" y="770" width="145" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_NorGate_m" value="+ computeOutput() : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;fontSize=10;" vertex="1" parent="cls_NorGate">
+          <mxGeometry y="24" width="145" height="34" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_XorGate" value="XorGate" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="200" y="770" width="145" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_XorGate_m" value="+ computeOutput() : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;fontSize=10;" vertex="1" parent="cls_XorGate">
+          <mxGeometry y="24" width="145" height="34" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_XnorGate" value="XnorGate" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="120" y="850" width="145" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_XnorGate_m" value="+ computeOutput() : bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;fontSize=10;" vertex="1" parent="cls_XnorGate">
+          <mxGeometry y="24" width="145" height="34" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== CONCRETE IO DEVICES ==================== -->
+        <mxCell id="cls_Switch" value="Switch" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;collapsible=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="550" y="640" width="210" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_Switch_m" value="# active : bool&#xa;# supplyVoltage : float&#xa;+ onClick() : void (override)&#xa;+ evaluate() : void (override)&#xa;+ isOn() / setOn(v)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_Switch">
+          <mxGeometry y="26" width="210" height="99" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_PushButton" value="PushButton" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="500" y="830" width="145" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_PushButton_m" value="+ PushButton(row, col)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_PushButton">
+          <mxGeometry y="24" width="145" height="36" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_ClockSource" value="ClockSource" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=24;collapsible=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="665" y="830" width="175" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_ClockSource_m" value="- halfPeriod, timer : float&#xa;- running : bool&#xa;+ tick(dt) : bool&#xa;+ onClick() : void (override)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_ClockSource">
+          <mxGeometry y="24" width="175" height="71" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_LED" value="LED (Red / Grn / Blu / Yel)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;collapsible=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="800" y="640" width="215" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_LED_m" value="- color : Color&#xa;- lit : bool&#xa;- forwardVoltage : float&#xa;+ isLit() : bool&#xa;+ evaluate() : void (override)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_LED">
+          <mxGeometry y="26" width="215" height="99" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_LogicProbe" value="LogicProbe" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;collapsible=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="640" width="205" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_LogicProbe_m" value="- high : bool&#xa;- measuredVoltage : float&#xa;+ isHigh() : bool&#xa;+ evaluate() : void (override)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_LogicProbe">
+          <mxGeometry y="26" width="205" height="89" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== UI LAYER CLASSES ==================== -->
+        <mxCell id="cls_SimulatorApp" value="SimulatorApp" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;collapsible=0;fillColor=#b1ddf0;strokeColor=#10739e;" vertex="1" parent="1">
+          <mxGeometry x="45" y="1050" width="290" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_SimulatorApp_f" value="- window : sf::RenderWindow&#xa;- grid : CircuitGrid&#xa;- sideMenu : SideMenu&#xa;- supplyPanel : PowerSupplyPanel&#xa;- gridRenderer : GridRenderer&#xa;- selectedComponent : Component*&#xa;- selectedNodePin : Pin*&#xa;- selectedWire : Wire*&#xa;- truthTable : TruthTableData" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_SimulatorApp">
+          <mxGeometry y="28" width="290" height="132" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_SimulatorApp_sep" value="" style="line;strokeWidth=1;fillColor=none;strokeColor=#10739e;" vertex="1" parent="cls_SimulatorApp">
+          <mxGeometry y="160" width="290" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_SimulatorApp_m" value="+ run() : int&#xa;- handleLeftClick(pos) / handlePinClick(pin)&#xa;- handleGenerateTruthTable() : void&#xa;- handleBackspaceDelete() : void&#xa;- drawTopBar() / drawStatusAndWarnings()&#xa;- drawTruthTablePanel() : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_SimulatorApp">
+          <mxGeometry y="166" width="290" height="84" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_SideMenu" value="SideMenu" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;collapsible=0;fillColor=#b1ddf0;strokeColor=#10739e;" vertex="1" parent="1">
+          <mxGeometry x="405" y="1065" width="245" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_SideMenu_m" value="- items : vector&lt;MenuItem&gt;&#xa;- hasSelection : bool&#xa;- selectedKind : ComponentKind&#xa;+ handleClick(pos) : bool&#xa;+ clearSelection() : void&#xa;+ getSelectedKind() : ComponentKind&#xa;+ draw(window, font) : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_SideMenu">
+          <mxGeometry y="28" width="245" height="142" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_PSPanel" value="PowerSupplyPanel" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;collapsible=0;fillColor=#b1ddf0;strokeColor=#10739e;" vertex="1" parent="1">
+          <mxGeometry x="720" y="1065" width="275" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_PSPanel_m" value="- channelUI : vector&lt;ChannelControlRects&gt;&#xa;- gndPinPos : sf::Vector2f&#xa;+ handleClick(pos, supply) : bool&#xa;+ findPinAt(pos, supply) : Pin*&#xa;+ getPinPosition(pin, supply, out) : bool&#xa;+ draw(window, font, supply, pin) : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_PSPanel">
+          <mxGeometry y="28" width="275" height="142" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cls_GridRenderer" value="GridRenderer" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;collapsible=0;fillColor=#b1ddf0;strokeColor=#10739e;" vertex="1" parent="1">
+          <mxGeometry x="1065" y="1050" width="365" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="cls_GridRenderer_m" value="- cellWidth, cellHeight, gapX, gapY : float&#xa;+ cellRect(row, col) : sf::FloatRect&#xa;+ pinScreenPosition(comp, idx) : sf::Vector2f&#xa;+ computeWirePath(wire, idx, grid, panel) : vector&lt;Vector2f&gt;&#xa;+ cellAt(pos, r, c) : bool&#xa;+ pinAt(pos, grid) : Pin*&#xa;+ wireAt(pos, grid, panel) : Wire*&#xa;+ draw(window, font, grid, panel, ...) : void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;fontSize=11;" vertex="1" parent="cls_GridRenderer">
+          <mxGeometry y="28" width="365" height="192" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== UML LEGEND ==================== -->
+        <mxCell id="legend_box" value="UML Relationship Legend" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;collapsible=0;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1500" y="1050" width="340" height="185" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_text" value="──▷  Inheritance (IS-A): hollow triangle&#xa;&#xa;◆──&gt;  Composition (OWNS): filled diamond&#xa;            (destroying parent destroys parts)&#xa;&#xa;◇──&gt;  Aggregation (USES/POINTS TO): hollow diamond&#xa;            (parts live independently)&#xa;&#xa;- - &gt;  Dependency (calls / creates)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=11;" vertex="1" parent="legend_box">
+          <mxGeometry y="26" width="340" height="159" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== RELATIONSHIPS: COMPOSITION (◆──>) ==================== -->
+        <!-- CircuitGrid owns Components -->
+        <mxCell id="rel_grid_comp" value="1        owns        0..25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=1;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="cls_CircuitGrid" target="cls_Component">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <!-- Component owns Pins -->
+        <mxCell id="rel_comp_pin" value="1      owns      1..14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=1;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="cls_Component" target="cls_Pin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <!-- DipIC owns internalGates (LogicGate) -->
+        <mxCell id="rel_dip_gate" value="owns 4..6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=1;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="cls_DipIC" target="cls_LogicGate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <!-- CircuitGrid owns PowerSupply -->
+        <mxCell id="rel_grid_ps" value="owns 1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=1;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="cls_CircuitGrid" target="cls_PowerSupply">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="180" y="365" />
+              <mxPoint x="1275" y="365" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <!-- CircuitGrid owns Wires -->
+        <mxCell id="rel_grid_wire" value="owns 0..*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=1;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" parent="1" source="cls_CircuitGrid" target="cls_Wire">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="180" y="36" />
+              <mxPoint x="1350" y="36" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <!-- PowerSupply owns Pins -->
+        <mxCell id="rel_ps_pin" value="owns 5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=1;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="cls_PowerSupply" target="cls_Pin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- SimulatorApp composes CircuitGrid & UI Panels -->
+        <mxCell id="rel_app_sidemenu" value="owns" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=1;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="cls_SimulatorApp" target="cls_SideMenu">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_app_pspanel" value="owns" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=1;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="1" source="cls_SimulatorApp" target="cls_PSPanel">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="190" y="1315" />
+              <mxPoint x="857" y="1315" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_app_renderer" value="owns" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=1;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;exitX=0.7;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="1" source="cls_SimulatorApp" target="cls_GridRenderer">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="248" y="1328" />
+              <mxPoint x="1247" y="1328" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ==================== RELATIONSHIPS: AGGREGATION (◇──>) ==================== -->
+        <!-- Wire aggregates 2 non-owning Pins -->
+        <mxCell id="rel_wire_pin" value="connects 2 (aggregates)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamondThin;startFill=0;startSize=12;endArrow=open;endFill=0;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="cls_Wire" target="cls_Pin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== RELATIONSHIPS: INHERITANCE (──▷) ==================== -->
+        <mxCell id="inh_lg_comp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;strokeWidth=1.5;" edge="1" parent="1" source="cls_LogicGate" target="cls_Component">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_dip_comp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;strokeWidth=1.5;" edge="1" parent="1" source="cls_DipIC" target="cls_Component">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_io_comp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;strokeWidth=1.5;" edge="1" parent="1" source="cls_IONode" target="cls_Component">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- 7 Concrete Gates inherit LogicGate -->
+        <mxCell id="inh_and" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.2;" edge="1" parent="1" source="cls_AndGate" target="cls_LogicGate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_or" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.2;" edge="1" parent="1" source="cls_OrGate" target="cls_LogicGate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_not" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.2;" edge="1" parent="1" source="cls_NotGate" target="cls_LogicGate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_nand" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.2;" edge="1" parent="1" source="cls_NandGate" target="cls_LogicGate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_nor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.2;" edge="1" parent="1" source="cls_NorGate" target="cls_LogicGate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_xor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.2;" edge="1" parent="1" source="cls_XorGate" target="cls_LogicGate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_xnor" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=9;strokeWidth=1.2;" edge="1" parent="1" source="cls_XnorGate" target="cls_LogicGate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- IO subclasses inherit IONode & Switch -->
+        <mxCell id="inh_sw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;strokeWidth=1.4;" edge="1" parent="1" source="cls_Switch" target="cls_IONode">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_led" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;strokeWidth=1.4;" edge="1" parent="1" source="cls_LED" target="cls_IONode">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_probe" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;strokeWidth=1.4;" edge="1" parent="1" source="cls_LogicProbe" target="cls_IONode">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_btn" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;strokeWidth=1.4;" edge="1" parent="1" source="cls_PushButton" target="cls_Switch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_clk" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;strokeWidth=1.4;" edge="1" parent="1" source="cls_ClockSource" target="cls_Switch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== DEPENDENCIES (- - >) ==================== -->
+        <mxCell id="dep_tt_data" value="produces" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.3;fontSize=10;" edge="1" parent="1" source="cls_TruthTable" target="cls_TTData">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="dep_factory_comp" value="creates" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.3;fontSize=10;exitX=0.5;exitY=1;entryX=1;entryY=0.15;" edge="1" parent="1" source="cls_Factory" target="cls_Component">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1702" y="330" />
+              <mxPoint x="760" y="330" />
+              <mxPoint x="760" y="99" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

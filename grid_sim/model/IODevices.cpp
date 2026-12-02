@@ -143,18 +143,18 @@ void LED::evaluate() {
     if (in == nullptr) return;
 
     float v = in->getVoltage();
-    std::string cellTag = "(" + std::to_string(getRow() + 1) + "," + std::to_string(getCol() + 1) + ")";
+    std::string cellTag = "[" + getCellId() + "]";
 
     if (in->isOvervoltage()) {
         health = HealthStatus::BurnedOut;
-        warningMessage = "BURNOUT: " + getLabel() + " at " + cellTag +
+        warningMessage = "BURNOUT: " + getLabel() + " " + cellTag +
                          " got " + fmtV(v) + " (>5.5V max)!";
         return;
     }
 
     if (in->isDriven() && v > 0.1f && v < forwardVoltage) {
         health = HealthStatus::UnderVoltage;
-        warningMessage = "UNDER-VOLT: " + getLabel() + " at " + cellTag +
+        warningMessage = "UNDER-VOLT: " + getLabel() + " " + cellTag +
                          " got " + fmtV(v) + " (needs >= " + fmtV(forwardVoltage) + ")";
         return;
     }

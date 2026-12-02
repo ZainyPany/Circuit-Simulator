@@ -24,4 +24,8 @@ public:
     float getVoltage() const;
     bool isHigh() const;
     bool isOvervoltage() const;
+
+    // Operator overloading: checks if two wires connect the exact same (source -> destination) pins
+    bool operator==(const Wire& other) const;
+    bool operator!=(const Wire& other) const;
 };

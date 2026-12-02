@@ -38,5 +38,9 @@ public:
     DipICType getICType() const;
     bool isPowered() const;
 
+    // Returns ONLY the input pin(s) belonging to the single internal gate that drives `outputPin`
+    // (used by pin-level TruthTable backward DFS so sibling gates on the same chip are excluded).
+    std::vector<const Pin*> getUpstreamInputPinsFor(const Pin* outputPin) const;
+
     void evaluate() override;
 };

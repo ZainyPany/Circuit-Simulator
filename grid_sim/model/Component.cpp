@@ -69,7 +69,7 @@ void Component::updateHealthFromInputs() {
     health = HealthStatus::Ok;
     warningMessage.clear();
 
-    std::string cellTag = "(" + std::to_string(gridRow + 1) + "," + std::to_string(gridCol + 1) + ")";
+    std::string cellTag = "[" + getCellId() + "]";
 
     for (std::size_t i = 0; i < pins.size(); ++i) {
         const Pin* p = pins[i].get();
@@ -77,13 +77,13 @@ void Component::updateHealthFromInputs() {
 
         if (p->isOvervoltage()) {
             health = HealthStatus::BurnedOut;
-            warningMessage = "OVERVOLTAGE: " + label + " at " + cellTag +
+            warningMessage = "OVERVOLTAGE: " + label + " " + cellTag +
                              " received " + formatVolts(p->getVoltage()) + " (>5.5V)!";
             return;
         }
         if (p->isUndefined() && health == HealthStatus::Ok) {
             health = HealthStatus::UnderVoltage;
-            warningMessage = "WEAK SIGNAL: " + label + " at " + cellTag +
+            warningMessage = "WEAK SIGNAL: " + label + " " + cellTag +
                              " got " + formatVolts(p->getVoltage()) + " (undefined 0.8V-2.0V)";
         }
     }
@@ -103,6 +103,17 @@ int Component::getRow() const { return gridRow; }
 
 // Returns the 0-based grid column (0..4).
 int Component::getCol() const { return gridCol; }
+
+// Formats a (row, col) coordinate into a unique Cell ID ("A1" through "E5").
+std::string Component::makeCellId(int row, int col) {
+    char rowLetter = static_cast<char>('A' + row);
+    return std::string(1, rowLetter) + std::to_string(col + 1);
+}
+
+// Returns this placed component's unique Cell ID (e.g., "A1", "C3", "E5").
+std::string Component::getCellId() const {
+    return makeCellId(gridRow, gridCol);
+}
 
 // Updates the component's stored grid cell position.
 void Component::setGridCell(int row, int col) {
@@ -154,3 +165,19 @@ std::size_t Component::getPinCount() const {
 
 // Default click handler (no-op); overridden by Switch/PushButton to toggle state when clicked.
 void Component::onClick() {}
+
+// Equality operator overload: two components are equal iff they share the same unique auto-generated ID.
+bool Component::operator==(const Component& other) const {
+    return id == other.id;
+}
+
+// Inequality operator overload: negation of operator==.
+bool Component::operator!=(const Component& other) const {
+    return !(*this == other);
+}
+
+// Stream insertion operator overload: prints "[CellID] Label (ID #n)" for debugging/logging.
+std::ostream& operator<<(std::ostream& os, const Component& comp) {
+    os << "[" << comp.getCellId() << "] " << comp.label << " (ID #" << comp.id << ")";
+    return os;
+}

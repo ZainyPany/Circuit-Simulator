@@ -31,9 +31,10 @@ private:
                         const PowerSupplyPanel& supplyPanel, PinPort& outPort) const;
 
     void drawComponent(sf::RenderWindow& window, const sf::Font& font,
-                       const Component& comp, bool isSelected, const Pin* selectedPin) const;
+                       const Component& comp, bool isSelected,
+                       const Pin* wiringStartPin, const Pin* selectedNodePin) const;
     void drawPinDot(sf::RenderWindow& window, sf::Vector2f pos,
-                    const Pin* pin, bool isSelected, float radius) const;
+                    const Pin* pin, bool isWiringStart, bool isNodeSelected, float radius) const;
     void drawPolyline(sf::RenderWindow& window, const std::vector<sf::Vector2f>& pts,
                       float thickness, sf::Color color) const;
 
@@ -57,5 +58,6 @@ public:
     void draw(sf::RenderWindow& window, const sf::Font& font,
               const CircuitGrid& grid, const PowerSupplyPanel& supplyPanel,
               const Component* selectedComp, const Wire* selectedWire,
-              const Wire* hoveredWire, const Pin* wiringStartPin) const;
+              const Wire* hoveredWire, const Pin* wiringStartPin,
+              const Pin* selectedNodePin) const;
 };

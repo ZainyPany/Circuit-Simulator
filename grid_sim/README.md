@@ -7,9 +7,11 @@
 
 ## Table of Contents
 1. [Build, Run & Test Commands](#1-build-run--test-commands)
-2. [Instructor Viva Q&A — Feature-by-Feature ("Where & How")](#2-instructor-viva-qa--feature-by-feature-where--how)
-3. [SOLID & OOP Principles Cheat Sheet](#3-solid--oop-principles-cheat-sheet)
-4. [Complete File-by-File & Function-by-Function Reference](#4-complete-file-by-file--function-by-function-reference)
+2. [UML Class Diagram (draw.io)](#2-uml-class-diagram-drawio)
+3. [Where Core OOP Concepts Are Applied (Viva Reference)](#3-where-core-oop-concepts-are-applied-viva-reference)
+4. [Instructor Viva Q&A — Feature-by-Feature ("Where & How")](#4-instructor-viva-qa--feature-by-feature-where--how)
+5. [SOLID Principles Cheat Sheet](#5-solid-principles-cheat-sheet)
+6. [Complete File-by-File & Function-by-Function Reference](#6-complete-file-by-file--function-by-function-reference)
 
 ---
 
@@ -29,7 +31,62 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -I. grid_sim/tests/grid_test.cpp grid_si
 
 ---
 
-## 2. Instructor Viva Q&A — Feature-by-Feature ("Where & How")
+## 2. UML Class Diagram (`draw.io`)
+
+A full, editable **draw.io** UML Class Diagram is saved at **`grid_sim/class_diagram.drawio`**.
+- **How to open it:** Go to [app.diagrams.net](https://app.diagrams.net) → **Open Existing Diagram** → select `grid_sim/class_diagram.drawio` (or open directly inside VS Code with the *Draw.io Integration* extension).
+- It separates the **Model Layer** (pure C++17) from the **UI Layer** (SFML 3.0) and explicitly draws **Inheritance (`──▷`)**, **Composition (`◆──>`)**, **Aggregation (`◇──>`)**, and **Dependency (`- - >`)** arrows.
+
+---
+
+## 3. Where Core OOP Concepts Are Applied (Viva Reference)
+
+### 1. Inheritance (`IS-A` Hierarchy)
+Shared state (`id`, `label`, `gridRow`, `gridCol`, `pins`, `health`) and helpers (`getCellId()`, `updateHealthFromInputs()`) are defined once in base classes and inherited down a multi-level hierarchy:
+- **Level 1 → Level 2 (from `Component` in `model/Component.hpp`):**
+  - `LogicGate : public Component` (`model/LogicGate.hpp`)
+  - `DipIC : public Component` (`model/DipIC.hpp`)
+  - `IONode : public Component` (`model/IODevices.hpp`)
+- **Level 2 → Level 3 (from `LogicGate` in `model/Gates.hpp`):**
+  - `AndGate`, `OrGate`, `NotGate`, `NandGate`, `NorGate`, `XorGate`, `XnorGate`
+- **Level 2 → Level 3 → Level 4 (from `IONode` in `model/IODevices.hpp`):**
+  - `Switch : public IONode`, `LED : public IONode`, `LogicProbe : public IONode`
+  - `PushButton : public Switch` and `ClockSource : public Switch` (reuse `Switch`'s output pin & `evaluate()`, customizing click/timer behavior).
+
+### 2. Polymorphism (Runtime Dynamic Dispatch via `virtual` / `override`)
+High-level code operates purely on base `Component*` and `LogicGate*` pointers—C++ automatically invokes the right subclass implementation at runtime:
+- **`Component::evaluate() = 0`** (`model/Component.hpp`): Overridden by `LogicGate`, `DipIC`, `Switch`, `LED`, and `LogicProbe`. Inside `CircuitGrid::simulate()` (`model/CircuitGrid.cpp`), one single loop calls `components[i]->evaluate()` without any `if/else` checking component types.
+- **`LogicGate::computeOutput(inputs) = 0`** (`model/LogicGate.hpp`): Overridden by all 7 concrete gates (`AndGate`..`XnorGate`). Both standalone gates on the grid AND internal gates inside `DipIC` dispatch polymorphically through `LogicGate::evaluate()`.
+- **`Component::onClick()`** (`model/Component.hpp`): Virtual hook overridden by `Switch::onClick()` (toggles ON/OFF) and `ClockSource::onClick()` (pauses/resumes clock). `SimulatorApp::handleLeftClick()` simply calls `existing->onClick()`.
+- **Factory Return Type:** `ComponentFactory::create()` (`model/ComponentFactory.cpp`) returns `std::unique_ptr<Component>` pointing to any concrete subclass.
+
+### 3. Operator Overloading
+Custom operators make domain objects expressive, comparable, and printable to standard streams:
+- **`Component::operator==` and `Component::operator!=`** (`model/Component.hpp`, `model/Component.cpp`): Compares two components for identity using their unique auto-generated `id`.
+- **`Component::operator=` (Move Assignment)** (`model/Component.hpp`, `model/Component.cpp`): Safely transfers `std::unique_ptr<Pin>` ownership and updates every `Pin::owner` back-pointer.
+- **`Wire::operator==` and `Wire::operator!=`** (`model/Wire.hpp`, `model/Wire.cpp`): Checks whether two `Wire` objects connect the exact same `(sourcePin -> destinationPin)` pair.
+- **`operator<<` (Stream Insertion — `friend`)**:
+  - `Pin` (`model/Pin.cpp`): `std::cout << pin` prints `"AND Out Y: 5.0V [HIGH]"`.
+  - `Component` (`model/Component.cpp`): `std::cout << comp` prints `"[C3] 7408 AND (ID #5)"`.
+  - `TruthTableData` (`model/TruthTable.cpp`): `std::cout << tt` pretty-prints the full ASCII truth table with Cell ID headers and all $2^N$ rows.
+
+### 4. Composition (`OWNS` — Strong Ownership, Tied Lifetimes)
+When the parent object is destroyed, all composed child objects are automatically destroyed too (implemented via value members and `std::unique_ptr`):
+- **`Component` owns `std::vector<std::unique_ptr<Pin>> pins`** (`model/Component.hpp`): Pins cannot exist without their owning component.
+- **`DipIC` owns `std::vector<std::unique_ptr<LogicGate>> internalGates`** (`model/DipIC.hpp`): Each 14-pin DIP IC composes 4 or 6 internal `LogicGate` instances.
+- **`CircuitGrid` owns `components`, `wires`, and `PowerSupply`** (`model/CircuitGrid.hpp`): Deleting `CircuitGrid` (or calling `clearAll()`) destroys every component and wire on the board.
+- **`PowerSupply` owns `channels` (each owning `unique_ptr<Pin> outputPin`) and `unique_ptr<Pin> gndPin`** (`model/PowerSupply.hpp`).
+- **`SimulatorApp` owns `CircuitGrid`, `SideMenu`, `PowerSupplyPanel`, and `GridRenderer`** (`ui/SimulatorApp.hpp`).
+
+### 5. Aggregation (`USES / POINTS TO` — Weak Non-Owning Reference, Independent Lifetimes)
+Objects hold raw pointers to objects owned elsewhere; destroying the holder never destroys the referenced parts:
+- **`Wire` aggregates `Pin* sourcePin` and `Pin* destinationPin`** (`model/Wire.hpp`): The pins are owned by their `Component`s (or `PowerSupply`). When you select a wire and press `Backspace` to delete it, the pins on the ICs, buttons, and LEDs continue to exist untouched!
+- **`CircuitGrid::cells[5][5]`** (`model/CircuitGrid.hpp`): Holds non-owning `Component*` pointers for $O(1)$ grid lookup, while `std::vector<std::unique_ptr<Component>> components` owns their memory.
+- **`SimulatorApp` selection pointers** (`Component* selectedComponent`, `Pin* selectedNodePin`, `Wire* selectedWire`, `Pin* wiringStartPin` in `ui/SimulatorApp.hpp`): Non-owning observer pointers into `CircuitGrid`.
+
+---
+
+## 4. Instructor Viva Q&A — Feature-by-Feature ("Where & How")
 
 ### Q1: "Where do you declare and create new components, and how does click-to-place work?"
 - **Where components are declared:**
@@ -137,33 +194,32 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -I. grid_sim/tests/grid_test.cpp grid_si
   3. Runs **12 iterative passes** of: evaluate all `components[i]->evaluate()` → propagate all `wires[w]->propagate()`. This resolves arbitrary chains like `PowerSupply → Switch → 7408 → 7404 → LED` without needing topological sorting and safely stops if a user creates a feedback loop.
   4. Runs a final `evaluate()` pass and collects all active warnings.
 
-### Q9: "How do the 5 cycling wire colors and live Truth Table (backward DFS) work?"
+### Q9: "How do visible Cell IDs, 5 cycling wire colors, and the explicit Node-Level Truth Table work?"
+- **Unique Visible Cell IDs (`A1`–`E5`):**
+  - `Component::makeCellId(row, col)` and `Component::getCellId()` (`model/Component.cpp`) assign every cell a unique ID (`A1`..`E5`), displayed as a badge on every placed cell in `GridRenderer::drawComponent()` and used in warnings, status text, and Truth Table input headers.
 - **5 Distinct Cycling Wire Colors:**
   - `CircuitGrid::nextWireColorIndex` cycles `0 → 1 → 2 → 3 → 4 → 0` each time `CircuitGrid::addWire()` creates a wire, storing `colorIndex` inside `Wire`.
   - `GridRenderer::draw()` maps `colorIndex` to 5 distinct colors (**Cyan, Orange, Magenta, Lime Green, Yellow**), drawn bright & thick (`4.0 px`) when HIGH and dimmed (`55%`) when LOW, or **Red** when `> 5.5V` overvoltage.
-- **Live Truth Table via Backward DFS (`grid_sim/model/TruthTable.cpp`):**
-  - When you click any Gate, DIP IC, LED, or Logic Probe, `SimulatorApp` pins it as `truthTableTarget` and calls `TruthTableGenerator::generate(grid, target)`.
-  - **Backward DFS:** Walks backward from `target` through incoming `Wire`s to find all reachable leaf `Switch` / `PushButton` / `ClockSource` inputs (sorted top-to-bottom, left-to-right as `A`, `B`, `C`, `D`, capped at 4 inputs = max 16 rows).
-  - **Simulation Sweep:** Saves each leaf input's current state, tests all $2^N$ binary combinations via `grid.simulate()`, records the output, restores the original live states, and highlights the currently active row in green inside `SimulatorApp::drawTruthTablePanel()`.
+- **Explicit Pin-Level Truth Table via Backward DFS (`grid_sim/model/TruthTable.cpp`):**
+  - Click a specific **Pin** (highlighted in **cyan**—e.g., Pin 3 of a `7408` DIP IC, or click an LED/Gate/Probe to select its primary pin), then click the **"Generate Truth Table"** button in the bottom-right panel (`SimulatorApp::handleGenerateTruthTable()`).
+  - **Pin-Level Backward DFS (`TruthTableGenerator::generateForPin`):** Traces backward **pin-by-pin** from ONLY the selected pin. When hitting a 14-pin `DipIC` output pin, `DipIC::getUpstreamInputPinsFor(pin)` returns **only that single internal gate's input pin(s)**—never mixing in other gates on the same chip!
+  - **Simulation Sweep:** Labels columns by each leaf input's unique Cell ID (`A1`, `B1`, ...), tests all $2^N$ combinations (up to 4 inputs = 16 rows), restores live switch states, and highlights the live active row in green via `TruthTableGenerator::updateActiveRow()`.
 
 ---
 
-## 3. SOLID & OOP Principles Cheat Sheet
+## 5. SOLID Principles Cheat Sheet
 
-| Principle / Concept | Exact Location in `grid_sim/` | Why It Matters |
+| Principle | Exact Location in `grid_sim/` | Why It Matters |
 |---|---|---|
 | **S — Single Responsibility** | `model/` (zero SFML) vs. `ui/` (SFML only) | Simulation logic is unit-tested headlessly (`grid_test.cpp`); rendering never calculates truth tables. |
 | **O — Open/Closed** | `LogicGate` + `Gates.cpp` + `ComponentFactory` | Adding a new gate (e.g., `NandGate`) requires adding 1 subclass + 1 `switch` case—`CircuitGrid`, `Wire`, and `GridRenderer` don't change. |
 | **L — Liskov Substitution** | `Component*` used everywhere in `CircuitGrid` | `DipIC`, `AndGate`, `PushButton`, and `LED` all substitute cleanly as `Component*` in the 5×5 grid. |
 | **I — Interface Segregation** | `model/` classes have no SFML `draw()` methods | Model classes aren't forced to depend on `sf::RenderWindow` or `sf::Font`. |
 | **D — Dependency Inversion** | `CircuitGrid` depends on `Component` + `ComponentFactory` | High-level grid/wiring logic depends on abstractions (`Component`, `Pin`), not concrete gates. |
-| **Abstraction** | `Component::evaluate() = 0`, `LogicGate::computeOutput() = 0` | Enforces a uniform contract while hiding gate-specific logic. |
-| **Composition** | `Component` owns `vector<unique_ptr<Pin>>`; `DipIC` owns `vector<unique_ptr<LogicGate>>`; `CircuitGrid` owns `components` & `wires` | Strong ownership: destroying a parent automatically destroys its parts. |
-| **Aggregation** | `Wire` holds non-owning `Pin* sourcePin` & `Pin* destinationPin` | Weak reference: deleting a wire never destroys the component pins. |
 
 ---
 
-## 4. Complete File-by-File & Function-by-Function Reference
+## 6. Complete File-by-File & Function-by-Function Reference
 
 ### `grid_sim/main.cpp`
 | Function | What It Does |
@@ -276,8 +332,10 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -I. grid_sim/tests/grid_test.cpp grid_si
 ### `grid_sim/model/TruthTable.cpp`
 | Function | What It Does |
 |---|---|
-| `readTargetOutput(target)` *(static helper)* | Reads the boolean output of an `LED`, `LogicProbe`, `LogicGate`, or `DipIC`. |
-| `TruthTableGenerator::generate(grid, target)` | Runs backward DFS to find leaf `Switch`/`PushButton`/`ClockSource` inputs (up to 4), evaluates all $2^N$ combinations, restores live states, and returns `TruthTableData`. |
+| `readPinOutput(pin)` *(static helper)* | Reads the boolean output of ONLY the selected `Pin` (or `LED::isLit()` if owned by an LED). |
+| `TruthTableGenerator::describePinNode(pin)` | Formats a pin's description using its owning cell's unique Cell ID (e.g., `"[C3] 7408 AND Pin 3"`). |
+| `TruthTableGenerator::generateForPin(grid, pin)` | Runs pin-level backward DFS from ONLY `pin` (using `DipIC::getUpstreamInputPinsFor()` to isolate single DIP gates), sweeps all $2^N$ combinations, restores live states, and returns `TruthTableData`. |
+| `TruthTableGenerator::updateActiveRow(grid, data)` | Updates `activeRowIndex` so the green live highlight tracks button/switch/clock changes without regenerating the table. |
 
 ### `grid_sim/ui/DrawHelpers.cpp`
 | Function | What It Does |

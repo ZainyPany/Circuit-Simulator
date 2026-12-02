@@ -1,6 +1,8 @@
 #include "grid_sim/ui/SimulatorApp.hpp"
 #include <iostream>
+#include "grid_sim/model/DipIC.hpp"
 #include "grid_sim/model/IODevices.hpp"
+#include "grid_sim/model/LogicGate.hpp"
 #include "grid_sim/ui/DrawHelpers.hpp"
 
 // Initializes the 1280x760 SFML 3.0 window, loads system font, and positions the SideMenu,
@@ -13,8 +15,9 @@ SimulatorApp::SimulatorApp()
       clearAllBtn({1142.0f, 11.0f}, {126.0f, 30.0f}),
       statusPanelBounds({1014.0f, 328.0f}, {256.0f, 162.0f}),
       truthTableBounds({1014.0f, 498.0f}, {256.0f, 250.0f}),
+      generateTableBtn({1024.0f, 543.0f}, {236.0f, 24.0f}),
       selectedComponent(nullptr),
-      truthTableTarget(nullptr),
+      selectedNodePin(nullptr),
       selectedWire(nullptr),
       hoveredWire(nullptr),
       wiringStartPin(nullptr),
@@ -29,7 +32,7 @@ SimulatorApp::SimulatorApp()
     window.setFramerateLimit(60);
 
     fontLoaded = loadSystemFont();
-    refreshTruthTable();
+    truthTable.statusNote = "1) Click a Pin (or LED/Gate/Probe)\n2) Click 'Generate Truth Table'";
 }
 
 // Tries common Windows and Linux/WSL TrueType font paths so the UI renders reliably across OSes.
@@ -47,20 +50,38 @@ bool SimulatorApp::loadSystemFont() {
     return false;
 }
 
-// Recomputes the bottom-right Truth Table for the pinned output/gate component (via backward DFS).
-void SimulatorApp::refreshTruthTable() {
-    truthTable = TruthTableGenerator::generate(grid, truthTableTarget);
+// Explicitly generates the Truth Table for ONLY `selectedNodePin` when the user clicks "Generate Truth Table".
+void SimulatorApp::handleGenerateTruthTable() {
+    wiringStartPin = nullptr;
+    if (selectedNodePin == nullptr) {
+        truthTable = TruthTableData();
+        truthTable.statusNote = "No node selected! Click a Pin (or LED/Gate/Probe) first.";
+        feedbackMessage = "Select a specific node pin first, then click Generate Truth Table.";
+        feedbackIsError = true;
+        return;
+    }
+
+    truthTable = TruthTableGenerator::generateForPin(grid, selectedNodePin);
+    feedbackMessage = "Generated Truth Table for " + TruthTableGenerator::describePinNode(selectedNodePin);
+    feedbackIsError = false;
 }
 
-// Two-click wiring controller (no drag logic): first click remembers `wiringStartPin`,
-// second click asks CircuitGrid::addWire() to validate guardrails and connect them.
+// Two-click wiring controller + explicit node selector:
+//   - Clicking any grid component pin also selects that exact pin as `selectedNodePin` for Truth Table generation.
+//   - Clicking a second pin wires them; clicking 'Generate Truth Table' cancels pending wire and generates the table.
 void SimulatorApp::handlePinClick(Pin* pin) {
     selectedComponent = nullptr;
     selectedWire = nullptr;
 
+    // Remember clicked grid component pins as the selected Truth Table node
+    if (pin != nullptr && pin->getOwner() != nullptr) {
+        selectedNodePin = pin;
+    }
+
     if (wiringStartPin == nullptr) {
         wiringStartPin = pin;
-        feedbackMessage = "Wire start: " + pin->getLabel() + ". Click second pin.";
+        feedbackMessage = "Selected node " + TruthTableGenerator::describePinNode(pin) +
+                          ". Click 2nd pin to wire or click Generate Truth Table.";
         feedbackIsError = false;
         return;
     }
@@ -68,10 +89,9 @@ void SimulatorApp::handlePinClick(Pin* pin) {
     std::string err;
     Wire* created = grid.addWire(wiringStartPin, pin, err);
     if (created != nullptr) {
-        feedbackMessage = "Connected: " + created->getSource()->getLabel() +
-                          " -> " + created->getDestination()->getLabel();
+        feedbackMessage = "Connected: " + TruthTableGenerator::describePinNode(created->getSource()) +
+                          " -> " + TruthTableGenerator::describePinNode(created->getDestination());
         feedbackIsError = false;
-        refreshTruthTable();
     } else {
         feedbackMessage = err;
         feedbackIsError = true;
@@ -85,9 +105,9 @@ void SimulatorApp::handleBackspaceDelete() {
         if (hoveredWire == selectedWire) hoveredWire = nullptr;
         grid.removeWire(selectedWire);
         selectedWire = nullptr;
+        TruthTableGenerator::updateActiveRow(grid, truthTable);
         feedbackMessage = "Deleted selected wire.";
         feedbackIsError = false;
-        refreshTruthTable();
         return;
     }
 
@@ -95,39 +115,48 @@ void SimulatorApp::handleBackspaceDelete() {
         if (wiringStartPin != nullptr && wiringStartPin->getOwner() == selectedComponent) {
             wiringStartPin = nullptr;
         }
-        if (truthTableTarget == selectedComponent) {
-            truthTableTarget = nullptr;
+        if (selectedNodePin != nullptr && selectedNodePin->getOwner() == selectedComponent) {
+            selectedNodePin = nullptr;
+            truthTable = TruthTableData();
+            truthTable.statusNote = "Selected node was deleted. Click another pin + Generate.";
         }
         hoveredWire = nullptr;
-        std::string name = selectedComponent->getLabel();
+        std::string tag = "[" + selectedComponent->getCellId() + "] " + selectedComponent->getLabel();
         grid.removeComponent(selectedComponent);
         selectedComponent = nullptr;
-        feedbackMessage = "Deleted " + name + " and its attached wires.";
+        TruthTableGenerator::updateActiveRow(grid, truthTable);
+        feedbackMessage = "Deleted " + tag + " and its attached wires.";
         feedbackIsError = false;
-        refreshTruthTable();
     }
 }
 
 // Central mouse left-click router checked in priority order:
-//   1) Clear All  2) SideMenu  3) PowerSupply pins  4) PowerSupply controls
-//   5) Grid pins  6) Wires in corridor gaps  7) Grid cells (place or select/toggle).
+//   1) Clear All  2) Generate Truth Table  3) SideMenu  4) PowerSupply pins  5) PowerSupply controls
+//   6) Grid pins  7) Wires in corridor gaps  8) Grid cells (place or select/toggle).
 void SimulatorApp::handleLeftClick(sf::Vector2f pos) {
     // 1. Top bar Clear All button
     if (clearAllBtn.contains(pos)) {
         grid.clearAll();
         selectedComponent = nullptr;
-        truthTableTarget = nullptr;
+        selectedNodePin = nullptr;
         selectedWire = nullptr;
         hoveredWire = nullptr;
         wiringStartPin = nullptr;
         hoveredPin = nullptr;
+        truthTable = TruthTableData();
+        truthTable.statusNote = "1) Click a Pin (or LED/Gate/Probe)\n2) Click 'Generate Truth Table'";
         feedbackMessage = "Cleared all components and wires.";
         feedbackIsError = false;
-        refreshTruthTable();
         return;
     }
 
-    // 2. Left Side Menu
+    // 2. Explicit "Generate Truth Table" button in bottom-right panel
+    if (generateTableBtn.contains(pos)) {
+        handleGenerateTruthTable();
+        return;
+    }
+
+    // 3. Left Side Menu
     if (sideMenu.handleClick(pos)) {
         wiringStartPin = nullptr;
         if (sideMenu.hasSelectedComponent()) {
@@ -140,28 +169,28 @@ void SimulatorApp::handleLeftClick(sf::Vector2f pos) {
         return;
     }
 
-    // 3. Power Supply terminal pins (click-to-wire)
+    // 4. Power Supply terminal pins (click-to-wire)
     if (Pin* pPin = supplyPanel.findPinAt(pos, grid.getPowerSupply())) {
         handlePinClick(pPin);
         return;
     }
 
-    // 4. Power Supply voltage/toggle controls
+    // 5. Power Supply voltage/toggle controls
     if (supplyPanel.handleClick(pos, grid.getPowerSupply())) {
         grid.simulate();
-        refreshTruthTable();
+        TruthTableGenerator::updateActiveRow(grid, truthTable);
         feedbackMessage = "Updated bench power supply.";
         feedbackIsError = false;
         return;
     }
 
-    // 5. Grid component pins (click-to-wire)
+    // 6. Grid component pins (click-to-wire OR select exact node for Truth Table)
     if (Pin* gPin = gridRenderer.pinAt(pos, grid)) {
         handlePinClick(gPin);
         return;
     }
 
-    // 6. Click on any routed wire in the corridor gaps -> select wire for Backspace deletion
+    // 7. Click on any routed wire in the corridor gaps -> select wire for Backspace deletion
     int row = -1, col = -1;
     bool insideCell = gridRenderer.cellAt(pos, row, col);
     if (!insideCell) {
@@ -169,15 +198,15 @@ void SimulatorApp::handleLeftClick(sf::Vector2f pos) {
             wiringStartPin = nullptr;
             selectedWire = w;
             selectedComponent = nullptr;
-            feedbackMessage = "Selected wire (" + w->getSource()->getLabel() +
-                              " -> " + w->getDestination()->getLabel() +
+            feedbackMessage = "Selected wire (" + TruthTableGenerator::describePinNode(w->getSource()) +
+                              " -> " + TruthTableGenerator::describePinNode(w->getDestination()) +
                               "). Press Backspace to delete.";
             feedbackIsError = false;
             return;
         }
     }
 
-    // 7. Grid cells (place component, or select/toggle existing component)
+    // 8. Grid cells (place component, or select/toggle existing component)
     if (insideCell) {
         wiringStartPin = nullptr;
         Component* existing = grid.getComponentAt(row, col);
@@ -187,17 +216,26 @@ void SimulatorApp::handleLeftClick(sf::Vector2f pos) {
             selectedWire = nullptr;
             existing->onClick();
             grid.simulate();
+            TruthTableGenerator::updateActiveRow(grid, truthTable);
 
-            // Pin non-input nodes (Gates, DIP ICs, LEDs, Probes) as the active Truth Table target
-            // so toggling Buttons/Switches updates the highlighted live row without losing the table!
-            if (dynamic_cast<Switch*>(existing) == nullptr) {
-                truthTableTarget = existing;
+            std::string cellTag = "[" + existing->getCellId() + "] " + existing->getLabel();
+
+            // Select primary node pin automatically for single-node components (LED, Probe, single LogicGate),
+            // while multi-gate DIP ICs require clicking a specific pin so only that node's truth table is generated.
+            if (LED* led = dynamic_cast<LED*>(existing)) {
+                selectedNodePin = led->getInputPin();
+                feedbackMessage = "Selected " + cellTag + ". Click 'Generate Truth Table' or Backspace to delete.";
+            } else if (LogicProbe* probe = dynamic_cast<LogicProbe*>(existing)) {
+                selectedNodePin = probe->getInputPin();
+                feedbackMessage = "Selected " + cellTag + ". Click 'Generate Truth Table' or Backspace to delete.";
+            } else if (LogicGate* gate = dynamic_cast<LogicGate*>(existing)) {
+                selectedNodePin = gate->getOutputPin();
+                feedbackMessage = "Selected " + cellTag + " Out Y. Click 'Generate Truth Table' or Backspace.";
+            } else if (dynamic_cast<DipIC*>(existing) != nullptr) {
+                feedbackMessage = "Selected " + cellTag + ". Click a specific pin (e.g., Pin 3) + Generate Truth Table.";
+            } else {
+                feedbackMessage = "Toggled " + cellTag + ". Press Backspace to delete.";
             }
-            refreshTruthTable();
-
-            feedbackMessage = "Selected " + existing->getLabel() +
-                              " at (" + std::to_string(row + 1) + "," + std::to_string(col + 1) +
-                              "). Press Backspace to delete.";
             feedbackIsError = false;
             return;
         }
@@ -207,12 +245,7 @@ void SimulatorApp::handleLeftClick(sf::Vector2f pos) {
             if (placed != nullptr) {
                 selectedComponent = placed;
                 selectedWire = nullptr;
-                if (dynamic_cast<Switch*>(placed) == nullptr) {
-                    truthTableTarget = placed;
-                }
-                refreshTruthTable();
-                feedbackMessage = "Placed " + placed->getLabel() +
-                                  " at (" + std::to_string(row + 1) + "," + std::to_string(col + 1) + ").";
+                feedbackMessage = "Placed " + placed->getLabel() + " in cell [" + placed->getCellId() + "].";
                 feedbackIsError = false;
             }
             return;
@@ -235,8 +268,8 @@ void SimulatorApp::drawTopBar() {
 
     drawLeftText(window, font, "DIGITAL LOGIC CIRCUIT SIMULATOR", 18,
                  sf::Color(238, 242, 250), 18.0f, 26.0f);
-    drawLeftText(window, font, "5x5 Grid  |  Click Pin-to-Pin to Wire  |  Click Gate/LED for Truth Table  |  Backspace: Delete",
-                 12, sf::Color(155, 168, 195), 375.0f, 27.0f);
+    drawLeftText(window, font, "5x5 Grid (A1-E5)  |  Click Pin-to-Pin to Wire  |  Select Node + Generate Truth Table  |  Backspace: Delete",
+                 12, sf::Color(155, 168, 195), 365.0f, 27.0f);
 
     drawBox(window, clearAllBtn, sf::Color(140, 48, 48), sf::Color(215, 130, 130), 1.5f);
     drawCenteredText(window, font, "Clear All", 12, sf::Color::White,
@@ -249,6 +282,12 @@ static std::vector<std::string> wrapText(const std::string& text, std::size_t ma
     std::vector<std::string> lines;
     std::size_t start = 0;
     while (start < text.size()) {
+        std::size_t nl = text.find('\n', start);
+        if (nl != std::string::npos && nl - start <= maxChars) {
+            lines.push_back(text.substr(start, nl - start));
+            start = nl + 1;
+            continue;
+        }
         if (text.size() - start <= maxChars) {
             lines.push_back(text.substr(start));
             break;
@@ -285,7 +324,8 @@ void SimulatorApp::drawStatusAndWarnings() {
         std::string stateStr = hoveredPin->getRole() == Pin::Role::Gnd
             ? (hoveredPin->isConnectedToGnd() ? "GND" : "OPEN")
             : (formatVoltage(hoveredPin->getVoltage()) + (hoveredPin->isHigh() ? " [1]" : " [0]"));
-        std::vector<std::string> pLines = wrapText("Probe: " + hoveredPin->getLabel() + " (" + dir + ") " + stateStr, 33);
+        std::vector<std::string> pLines = wrapText("Probe: " + TruthTableGenerator::describePinNode(hoveredPin) +
+                                                   " (" + dir + ") " + stateStr, 33);
         for (std::size_t i = 0; i < pLines.size() && i < 2; ++i) {
             drawLeftText(window, font, pLines[i], 10, sf::Color(150, 220, 255), x, y);
             y += 14.0f;
@@ -326,56 +366,76 @@ void SimulatorApp::drawStatusAndWarnings() {
     }
 }
 
-// Renders the bottom-right live Truth Table section for the selected Gate/LED/Probe,
-// highlighting the currently active input combination row in green.
+// Renders the bottom-right Truth Table section: shows the currently selected Pin node,
+// the explicit "Generate Truth Table" button, and ONLY that single node's truth table
+// (with leaf inputs labeled by their unique Cell IDs A1..E5 and live row highlighted).
 void SimulatorApp::drawTruthTablePanel() {
     drawBox(window, truthTableBounds, sf::Color(24, 28, 38), sf::Color(55, 62, 82), 1.5f);
 
-    sf::FloatRect header(truthTableBounds.position, {truthTableBounds.size.x, 26.0f});
+    sf::FloatRect header(truthTableBounds.position, {truthTableBounds.size.x, 24.0f});
     drawBox(window, header, sf::Color(32, 38, 52), sf::Color(55, 62, 82), 1.0f);
-    std::string title = truthTable.targetTitle.empty()
-                        ? "TRUTH TABLE"
-                        : ("TRUTH TABLE: " + truthTable.targetTitle);
-    drawCenteredText(window, font, title, 11, sf::Color(235, 240, 250),
+    drawCenteredText(window, font, "TRUTH TABLE (NODE)", 11, sf::Color(235, 240, 250),
                      header.position.x + header.size.x * 0.5f,
                      header.position.y + header.size.y * 0.5f);
 
-    float x = truthTableBounds.position.x + 12.0f;
-    float y = truthTableBounds.position.y + 38.0f;
+    float x = truthTableBounds.position.x + 10.0f;
+
+    // Show which specific pin node is currently selected
+    std::string nodeDesc = (selectedNodePin != nullptr)
+                           ? TruthTableGenerator::describePinNode(selectedNodePin)
+                           : "None (click any pin)";
+    if (nodeDesc.size() > 30) nodeDesc = nodeDesc.substr(0, 29) + "..";
+    drawLeftText(window, font, "Node: " + nodeDesc, 10,
+                 selectedNodePin ? sf::Color(115, 220, 255) : sf::Color(145, 155, 175),
+                 x, truthTableBounds.position.y + 34.0f);
+
+    // Explicit "Generate Truth Table" button
+    sf::Color btnFill = (selectedNodePin != nullptr) ? sf::Color(42, 110, 165) : sf::Color(48, 54, 70);
+    sf::Color btnOut  = (selectedNodePin != nullptr) ? sf::Color(115, 200, 255) : sf::Color(85, 92, 112);
+    drawBox(window, generateTableBtn, btnFill, btnOut, 1.5f);
+    drawCenteredText(window, font, "Generate Truth Table", 11, sf::Color::White,
+                     generateTableBtn.position.x + generateTableBtn.size.x * 0.5f,
+                     generateTableBtn.position.y + generateTableBtn.size.y * 0.5f);
+
+    float y = generateTableBtn.position.y + generateTableBtn.size.y + 12.0f;
 
     if (!truthTable.hasTable()) {
         std::vector<std::string> lines = wrapText(truthTable.statusNote, 32);
         for (std::size_t i = 0; i < lines.size(); ++i) {
-            drawLeftText(window, font, lines[i], 11, sf::Color(150, 162, 185), x, y);
-            y += 16.0f;
+            drawLeftText(window, font, lines[i], 10, sf::Color(150, 162, 185), x, y);
+            y += 15.0f;
         }
         return;
     }
 
-    // Build table column X positions
+    // Show which node the currently displayed table belongs to
+    std::string shownTitle = truthTable.targetTitle;
+    if (shownTitle.size() > 32) shownTitle = shownTitle.substr(0, 31) + "..";
+    drawLeftText(window, font, "For: " + shownTitle, 10, sf::Color(175, 190, 215), x, y);
+    y += 15.0f;
+
+    // Column headers using unique Cell IDs (e.g. A1, B1 | OUT)
     std::size_t n = truthTable.inputLabels.size();
-    float tableW = truthTableBounds.size.x - 24.0f;
+    float tableW = truthTableBounds.size.x - 20.0f;
     float colStep = tableW / static_cast<float>(n + 1);
 
-    // Column headers (A, B, ... | OUT)
     for (std::size_t c = 0; c < n; ++c) {
-        drawCenteredText(window, font, truthTable.inputLabels[c], 11, sf::Color(140, 185, 240),
+        drawCenteredText(window, font, truthTable.inputLabels[c], 10, sf::Color(140, 195, 245),
                          x + (c + 0.5f) * colStep, y);
     }
-    drawCenteredText(window, font, "OUT", 11, sf::Color(250, 210, 90),
+    drawCenteredText(window, font, "OUT", 10, sf::Color(250, 210, 90),
                      x + (n + 0.5f) * colStep, y);
 
-    // Header divider line
-    drawThickLine(window, {x, y + 10.0f}, {x + tableW, y + 10.0f}, 1.5f, sf::Color(65, 74, 96));
+    drawThickLine(window, {x, y + 8.0f}, {x + tableW, y + 8.0f}, 1.5f, sf::Color(65, 74, 96));
 
-    // Scale row spacing automatically so 2, 4, 8, or 16 rows all fit cleanly
+    // Scale row spacing automatically so 2, 4, 8, or 16 rows all fit cleanly inside panel
     std::size_t rowCount = truthTable.rows.size();
-    float availableH = truthTableBounds.position.y + truthTableBounds.size.y - (y + 18.0f);
+    float rowY = y + 12.0f;
+    float availableH = (truthTableBounds.position.y + truthTableBounds.size.y - 6.0f) - rowY;
     float rowH = availableH / static_cast<float>(rowCount);
-    if (rowH > 22.0f) rowH = 22.0f;
-    unsigned int fontSize = (rowCount > 8) ? 10u : 11u;
+    if (rowH > 20.0f) rowH = 20.0f;
+    unsigned int fontSize = (rowCount > 8) ? 9u : 11u;
 
-    float rowY = y + 14.0f;
     for (std::size_t r = 0; r < rowCount; ++r) {
         bool isActive = (static_cast<int>(r) == truthTable.activeRowIndex);
         if (isActive) {
@@ -412,7 +472,7 @@ int SimulatorApp::run() {
     while (window.isOpen()) {
         float dt = frameClock.restart().asSeconds();
         if (grid.tickClocks(dt)) {
-            refreshTruthTable();
+            TruthTableGenerator::updateActiveRow(grid, truthTable);
         }
 
         while (auto event = window.pollEvent()) {
@@ -454,7 +514,8 @@ int SimulatorApp::run() {
         drawTopBar();
         sideMenu.draw(window, font);
         gridRenderer.draw(window, font, grid, supplyPanel,
-                          selectedComponent, selectedWire, hoveredWire, wiringStartPin);
+                          selectedComponent, selectedWire, hoveredWire,
+                          wiringStartPin, selectedNodePin);
         supplyPanel.draw(window, font, grid.getPowerSupply(), wiringStartPin);
         drawStatusAndWarnings();
         drawTruthTablePanel();

@@ -275,14 +275,20 @@ void GridRenderer::drawPolyline(sf::RenderWindow& window, const std::vector<sf::
 }
 
 // Draws one pin circle colored by live voltage/role (green=HIGH, red=Overvoltage/VCC, blue=GND, amber=Weak),
-// with a gold outline on Outputs and a yellow halo when selected as the wire start pin.
+// with a gold outline on Outputs, yellow halo when wiring, and cyan halo when selected for Truth Table.
 void GridRenderer::drawPinDot(sf::RenderWindow& window, sf::Vector2f pos,
-                              const Pin* pin, bool isSelected, float radius) const {
-    if (isSelected) {
+                              const Pin* pin, bool isWiringStart, bool isNodeSelected, float radius) const {
+    if (isWiringStart) {
+        sf::CircleShape ring(radius + 3.8f);
+        ring.setOrigin({radius + 3.8f, radius + 3.8f});
+        ring.setPosition(pos);
+        ring.setFillColor(sf::Color(255, 220, 70));
+        window.draw(ring);
+    } else if (isNodeSelected) {
         sf::CircleShape ring(radius + 3.5f);
         ring.setOrigin({radius + 3.5f, radius + 3.5f});
         ring.setPosition(pos);
-        ring.setFillColor(sf::Color(255, 220, 70));
+        ring.setFillColor(sf::Color(80, 215, 255));
         window.draw(ring);
     }
 
@@ -310,10 +316,11 @@ void GridRenderer::drawPinDot(sf::RenderWindow& window, sf::Vector2f pos,
     window.draw(dot);
 }
 
-// Draws a single placed Component inside its grid cell (handles DIP_IC, LED, PUSH_BTN/SWITCH, and LogicGates),
-// plus selection borders and BURNED!/UnderVoltage visual warning overlays.
+// Draws a single placed Component inside its grid cell (handles DIP_IC, LED, PROBE, CLOCK, PUSH_BTN/SWITCH,
+// and LogicGates), its visible unique Cell ID badge ("A1"-"E5"), and burnout/selection overlays.
 void GridRenderer::drawComponent(sf::RenderWindow& window, const sf::Font& font,
-                                 const Component& comp, bool isSelected, const Pin* selectedPin) const {
+                                 const Component& comp, bool isSelected,
+                                 const Pin* wiringStartPin, const Pin* selectedNodePin) const {
     sf::FloatRect cell = cellRect(comp.getRow(), comp.getCol());
     sf::Vector2f center(cell.position.x + cell.size.x * 0.5f, cell.position.y + cell.size.y * 0.5f);
 
@@ -336,7 +343,9 @@ void GridRenderer::drawComponent(sf::RenderWindow& window, const sf::Font& font,
         }
 
         drawBox(window, body, sf::Color(35, 39, 50), sf::Color(150, 160, 180), 1.8f);
-        drawCenteredText(window, font, comp.getLabel(), 13, sf::Color(235, 240, 250), center.x, center.y);
+        // Visible unique Cell ID + chip model centered inside DIP IC body (avoids overlapping pins)
+        drawCenteredText(window, font, "[" + comp.getCellId() + "] " + comp.getLabel(), 11,
+                         sf::Color(235, 242, 252), center.x - 4.0f, center.y);
 
         // Pin labels inside DIP IC (1..7 bottom, 14..8 top)
         for (int pinNum = 1; pinNum <= 14; ++pinNum) {
@@ -360,129 +369,151 @@ void GridRenderer::drawComponent(sf::RenderWindow& window, const sf::Font& font,
         }
 
         for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
-            drawPinDot(window, pinScreenPosition(comp, p), comp.getPin(p), comp.getPin(p) == selectedPin, 4.8f);
+            const Pin* pin = comp.getPin(p);
+            drawPinDot(window, pinScreenPosition(comp, p), pin,
+                       pin == wiringStartPin, pin == selectedNodePin, 4.8f);
         }
-    } else if (comp.getDeviceType() == "LED") {
-        const LED* led = dynamic_cast<const LED*>(&comp);
-        sf::Color onCol(255, 70, 70), offCol(115, 35, 35);
-        if (led != nullptr) {
-            if (led->getColor() == LED::Color::Green)  { onCol = sf::Color(70, 240, 110); offCol = sf::Color(30, 95, 45); }
-            if (led->getColor() == LED::Color::Blue)   { onCol = sf::Color(80, 165, 255); offCol = sf::Color(35, 65, 115); }
-            if (led->getColor() == LED::Color::Yellow) { onCol = sf::Color(255, 225, 70); offCol = sf::Color(115, 100, 35); }
-        }
-        bool isLit = (led != nullptr && led->isLit());
-
-        sf::Vector2f pinPos = pinScreenPosition(comp, 0);
-        drawThickLine(window, pinPos, center, 3.5f, sf::Color(175, 180, 192));
-
-        if (isLit) {
-            sf::Color glow = onCol;
-            glow.a = 80;
-            sf::CircleShape halo(32.0f);
-            halo.setOrigin({32.0f, 32.0f});
-            halo.setPosition(center);
-            halo.setFillColor(glow);
-            window.draw(halo);
-        }
-
-        sf::CircleShape bulb(22.0f);
-        bulb.setOrigin({22.0f, 22.0f});
-        bulb.setPosition(center);
-        bulb.setFillColor(isLit ? onCol : offCol);
-        bulb.setOutlineThickness(2.0f);
-        bulb.setOutlineColor(sf::Color(220, 225, 235));
-        window.draw(bulb);
-
-        drawCenteredText(window, font, comp.getLabel(), 11, sf::Color(225, 230, 240), center.x, cell.position.y + cell.size.y - 12.0f);
-        drawPinDot(window, pinPos, comp.getPin(0), comp.getPin(0) == selectedPin, 6.0f);
-    } else if (comp.getDeviceType() == "PROBE") {
-        const LogicProbe* probe = dynamic_cast<const LogicProbe*>(&comp);
-        bool high = (probe != nullptr && probe->isHigh());
-        float volts = (probe != nullptr) ? probe->getMeasuredVoltage() : 0.0f;
-
-        sf::Vector2f pinPos = pinScreenPosition(comp, 0);
-        drawThickLine(window, pinPos, center, 3.5f, sf::Color(175, 180, 192));
-
-        sf::FloatRect body({cell.position.x + 22.0f, cell.position.y + 18.0f},
-                           {cell.size.x - 36.0f, cell.size.y - 36.0f});
-        drawBox(window, body, sf::Color(22, 26, 36),
-                high ? sf::Color(70, 235, 110) : sf::Color(120, 130, 150), 2.0f);
-        drawCenteredText(window, font, high ? "1" : "0", 24,
-                         high ? sf::Color(70, 245, 115) : sf::Color(165, 175, 195),
-                         body.position.x + body.size.x * 0.5f, center.y - 8.0f);
-        drawCenteredText(window, font, formatVoltage(volts), 11, sf::Color(190, 205, 225),
-                         body.position.x + body.size.x * 0.5f, center.y + 18.0f);
-        drawPinDot(window, pinPos, comp.getPin(0), comp.getPin(0) == selectedPin, 6.0f);
-    } else if (comp.getDeviceType() == "CLOCK") {
-        const ClockSource* clk = dynamic_cast<const ClockSource*>(&comp);
-        bool on = (clk != nullptr && clk->isOn());
-        bool running = (clk != nullptr && clk->isRunning());
-        sf::Vector2f pinPos = pinScreenPosition(comp, 0);
-        drawThickLine(window, center, pinPos, 3.5f, sf::Color(175, 180, 192));
-
-        sf::FloatRect body({cell.position.x + 16.0f, cell.position.y + 20.0f},
-                           {cell.size.x - 38.0f, cell.size.y - 40.0f});
-        sf::Color fill = on ? sf::Color(35, 135, 150) : sf::Color(42, 62, 78);
-        drawBox(window, body, fill, sf::Color(120, 215, 240), 2.0f);
-        drawCenteredText(window, font, "CLK 1Hz", 12, sf::Color::White,
-                         body.position.x + body.size.x * 0.5f, center.y - 12.0f);
-        drawCenteredText(window, font, on ? "HIGH (1)" : "LOW (0)", 11, sf::Color(235, 248, 255),
-                         body.position.x + body.size.x * 0.5f, center.y + 4.0f);
-        drawCenteredText(window, font, running ? "running" : "paused", 9, sf::Color(195, 225, 235),
-                         body.position.x + body.size.x * 0.5f, center.y + 19.0f);
-        drawPinDot(window, pinPos, comp.getPin(0), comp.getPin(0) == selectedPin, 6.0f);
-    } else if (comp.getDeviceType() == "PUSH_BTN" || comp.getDeviceType() == "SWITCH") {
-        const Switch* sw = dynamic_cast<const Switch*>(&comp);
-        bool on = (sw != nullptr && sw->isOn());
-        sf::Vector2f pinPos = pinScreenPosition(comp, 0);
-        drawThickLine(window, center, pinPos, 3.5f, sf::Color(175, 180, 192));
-
-        sf::FloatRect body({cell.position.x + 18.0f, cell.position.y + 22.0f},
-                           {cell.size.x - 42.0f, cell.size.y - 44.0f});
-        sf::Color fill = on ? sf::Color(230, 145, 45) : sf::Color(60, 68, 86);
-        drawBox(window, body, fill, sf::Color(210, 215, 228), 2.0f);
-        drawCenteredText(window, font, comp.getLabel(), 13, sf::Color::White,
-                         body.position.x + body.size.x * 0.5f, center.y - 9.0f);
-        drawCenteredText(window, font, on ? "ON (1)" : "OFF (0)", 11, sf::Color(240, 240, 240),
-                         body.position.x + body.size.x * 0.5f, center.y + 11.0f);
-        drawPinDot(window, pinPos, comp.getPin(0), comp.getPin(0) == selectedPin, 6.0f);
     } else {
-        // Single Logic Gate (AND, OR, NOT, XOR, NOR)
-        sf::FloatRect body({cell.position.x + 20.0f, cell.position.y + 20.0f},
-                           {cell.size.x - 40.0f, cell.size.y - 40.0f});
-        for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
-            sf::Vector2f pPos = pinScreenPosition(comp, p);
-            float edgeX = (comp.getPin(p)->getDirection() == Pin::Direction::Output)
-                          ? (body.position.x + body.size.x) : body.position.x;
-            drawThickLine(window, {edgeX, pPos.y}, pPos, 3.5f, sf::Color(175, 180, 192));
-        }
+        // Draw crisp Cell ID badge in top-left corner of every non-DIP placed cell
+        sf::FloatRect badge({cell.position.x + 4.0f, cell.position.y + 4.0f}, {26.0f, 15.0f});
+        drawBox(window, badge, sf::Color(35, 58, 92), sf::Color(105, 185, 245), 1.0f);
+        drawCenteredText(window, font, comp.getCellId(), 10, sf::Color(230, 245, 255),
+                         badge.position.x + badge.size.x * 0.5f,
+                         badge.position.y + badge.size.y * 0.5f);
 
-        drawBox(window, body, sf::Color(44, 50, 64), sf::Color(160, 172, 195), 2.0f);
-        drawCenteredText(window, font, comp.getLabel(), 15, sf::Color(240, 244, 252), center.x, center.y);
+        if (comp.getDeviceType() == "LED") {
+            const LED* led = dynamic_cast<const LED*>(&comp);
+            sf::Color onCol(255, 70, 70), offCol(115, 35, 35);
+            if (led != nullptr) {
+                if (led->getColor() == LED::Color::Green)  { onCol = sf::Color(70, 240, 110); offCol = sf::Color(30, 95, 45); }
+                if (led->getColor() == LED::Color::Blue)   { onCol = sf::Color(80, 165, 255); offCol = sf::Color(35, 65, 115); }
+                if (led->getColor() == LED::Color::Yellow) { onCol = sf::Color(255, 225, 70); offCol = sf::Color(115, 100, 35); }
+            }
+            bool isLit = (led != nullptr && led->isLit());
 
-        for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
-            drawPinDot(window, pinScreenPosition(comp, p), comp.getPin(p), comp.getPin(p) == selectedPin, 6.0f);
+            sf::Vector2f pinPos = pinScreenPosition(comp, 0);
+            drawThickLine(window, pinPos, center, 3.5f, sf::Color(175, 180, 192));
+
+            if (isLit) {
+                sf::Color glow = onCol;
+                glow.a = 80;
+                sf::CircleShape halo(32.0f);
+                halo.setOrigin({32.0f, 32.0f});
+                halo.setPosition(center);
+                halo.setFillColor(glow);
+                window.draw(halo);
+            }
+
+            sf::CircleShape bulb(22.0f);
+            bulb.setOrigin({22.0f, 22.0f});
+            bulb.setPosition(center);
+            bulb.setFillColor(isLit ? onCol : offCol);
+            bulb.setOutlineThickness(2.0f);
+            bulb.setOutlineColor(sf::Color(220, 225, 235));
+            window.draw(bulb);
+
+            drawCenteredText(window, font, comp.getLabel(), 11, sf::Color(225, 230, 240), center.x, cell.position.y + cell.size.y - 12.0f);
+            const Pin* pin = comp.getPin(0);
+            drawPinDot(window, pinPos, pin, pin == wiringStartPin, pin == selectedNodePin, 6.0f);
+        } else if (comp.getDeviceType() == "PROBE") {
+            const LogicProbe* probe = dynamic_cast<const LogicProbe*>(&comp);
+            bool high = (probe != nullptr && probe->isHigh());
+            float volts = (probe != nullptr) ? probe->getMeasuredVoltage() : 0.0f;
+
+            sf::Vector2f pinPos = pinScreenPosition(comp, 0);
+            drawThickLine(window, pinPos, center, 3.5f, sf::Color(175, 180, 192));
+
+            sf::FloatRect body({cell.position.x + 22.0f, cell.position.y + 22.0f},
+                               {cell.size.x - 36.0f, cell.size.y - 40.0f});
+            drawBox(window, body, sf::Color(22, 26, 36),
+                    high ? sf::Color(70, 235, 110) : sf::Color(120, 130, 150), 2.0f);
+            drawCenteredText(window, font, high ? "1" : "0", 24,
+                             high ? sf::Color(70, 245, 115) : sf::Color(165, 175, 195),
+                             body.position.x + body.size.x * 0.5f, center.y - 6.0f);
+            drawCenteredText(window, font, formatVoltage(volts), 11, sf::Color(190, 205, 225),
+                             body.position.x + body.size.x * 0.5f, center.y + 18.0f);
+            const Pin* pin = comp.getPin(0);
+            drawPinDot(window, pinPos, pin, pin == wiringStartPin, pin == selectedNodePin, 6.0f);
+        } else if (comp.getDeviceType() == "CLOCK") {
+            const ClockSource* clk = dynamic_cast<const ClockSource*>(&comp);
+            bool on = (clk != nullptr && clk->isOn());
+            bool running = (clk != nullptr && clk->isRunning());
+            sf::Vector2f pinPos = pinScreenPosition(comp, 0);
+            drawThickLine(window, center, pinPos, 3.5f, sf::Color(175, 180, 192));
+
+            sf::FloatRect body({cell.position.x + 16.0f, cell.position.y + 23.0f},
+                               {cell.size.x - 38.0f, cell.size.y - 42.0f});
+            sf::Color fill = on ? sf::Color(35, 135, 150) : sf::Color(42, 62, 78);
+            drawBox(window, body, fill, sf::Color(120, 215, 240), 2.0f);
+            drawCenteredText(window, font, "CLK 1Hz", 12, sf::Color::White,
+                             body.position.x + body.size.x * 0.5f, center.y - 10.0f);
+            drawCenteredText(window, font, on ? "HIGH (1)" : "LOW (0)", 11, sf::Color(235, 248, 255),
+                             body.position.x + body.size.x * 0.5f, center.y + 6.0f);
+            drawCenteredText(window, font, running ? "running" : "paused", 9, sf::Color(195, 225, 235),
+                             body.position.x + body.size.x * 0.5f, center.y + 20.0f);
+            const Pin* pin = comp.getPin(0);
+            drawPinDot(window, pinPos, pin, pin == wiringStartPin, pin == selectedNodePin, 6.0f);
+        } else if (comp.getDeviceType() == "PUSH_BTN" || comp.getDeviceType() == "SWITCH") {
+            const Switch* sw = dynamic_cast<const Switch*>(&comp);
+            bool on = (sw != nullptr && sw->isOn());
+            sf::Vector2f pinPos = pinScreenPosition(comp, 0);
+            drawThickLine(window, center, pinPos, 3.5f, sf::Color(175, 180, 192));
+
+            sf::FloatRect body({cell.position.x + 18.0f, cell.position.y + 24.0f},
+                               {cell.size.x - 42.0f, cell.size.y - 44.0f});
+            sf::Color fill = on ? sf::Color(230, 145, 45) : sf::Color(60, 68, 86);
+            drawBox(window, body, fill, sf::Color(210, 215, 228), 2.0f);
+            drawCenteredText(window, font, comp.getLabel(), 13, sf::Color::White,
+                             body.position.x + body.size.x * 0.5f, center.y - 7.0f);
+            drawCenteredText(window, font, on ? "ON (1)" : "OFF (0)", 11, sf::Color(240, 240, 240),
+                             body.position.x + body.size.x * 0.5f, center.y + 12.0f);
+            const Pin* pin = comp.getPin(0);
+            drawPinDot(window, pinPos, pin, pin == wiringStartPin, pin == selectedNodePin, 6.0f);
+        } else {
+            // Single Logic Gate (AND, OR, NOT, NAND, NOR, XOR, XNOR)
+            sf::FloatRect body({cell.position.x + 20.0f, cell.position.y + 23.0f},
+                               {cell.size.x - 40.0f, cell.size.y - 42.0f});
+            for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
+                sf::Vector2f pPos = pinScreenPosition(comp, p);
+                float edgeX = (comp.getPin(p)->getDirection() == Pin::Direction::Output)
+                              ? (body.position.x + body.size.x) : body.position.x;
+                drawThickLine(window, {edgeX, pPos.y}, pPos, 3.5f, sf::Color(175, 180, 192));
+            }
+
+            drawBox(window, body, sf::Color(44, 50, 64), sf::Color(160, 172, 195), 2.0f);
+            drawCenteredText(window, font, comp.getLabel(), 15, sf::Color(240, 244, 252), center.x, center.y + 2.0f);
+
+            for (std::size_t p = 0; p < comp.getPinCount(); ++p) {
+                const Pin* pin = comp.getPin(p);
+                drawPinDot(window, pinScreenPosition(comp, p), pin,
+                           pin == wiringStartPin, pin == selectedNodePin, 6.0f);
+            }
         }
     }
 
     if (comp.getHealth() == HealthStatus::BurnedOut) {
-        drawCenteredText(window, font, "BURNED!", 11, sf::Color(255, 90, 90), center.x, cell.position.y + 11.0f);
+        drawCenteredText(window, font, "BURNED!", 11, sf::Color(255, 90, 90), center.x + 14.0f, cell.position.y + 11.0f);
     }
 }
 
-// Layered render pass for the center area: backdrop -> 5x5 spaced cells -> routed wires (with hover/select glow) -> components & pins.
+// Layered render pass for the center area: backdrop -> 5x5 spaced cells (with Cell IDs) -> routed wires -> components & pins.
 void GridRenderer::draw(sf::RenderWindow& window, const sf::Font& font,
                         const CircuitGrid& grid, const PowerSupplyPanel& supplyPanel,
                         const Component* selectedComp, const Wire* selectedWire,
-                        const Wire* hoveredWire, const Pin* wiringStartPin) const {
+                        const Wire* hoveredWire, const Pin* wiringStartPin,
+                        const Pin* selectedNodePin) const {
     // 1. Dark routing-corridor canvas backdrop
     drawBox(window, canvasBounds, sf::Color(21, 24, 33), sf::Color(45, 52, 68), 1.5f);
 
-    // 2. Draw 5x5 spaced grid cells
+    // 2. Draw 5x5 spaced grid cells with subtle Cell ID watermark (A1..E5) on empty cells
     for (int r = 0; r < CircuitGrid::ROWS; ++r) {
         for (int c = 0; c < CircuitGrid::COLS; ++c) {
             sf::FloatRect cell = cellRect(r, c);
             drawBox(window, cell, sf::Color(32, 36, 48), sf::Color(56, 64, 84), 1.5f);
+            if (grid.getComponentAt(r, c) == nullptr) {
+                drawLeftText(window, font, Component::makeCellId(r, c), 10,
+                             sf::Color(76, 86, 110), cell.position.x + 6.0f, cell.position.y + 11.0f);
+            }
         }
     }
 
@@ -532,6 +563,7 @@ void GridRenderer::draw(sf::RenderWindow& window, const sf::Font& font,
     // 4. Draw all placed components & their pins on top
     const std::vector<std::unique_ptr<Component>>& comps = grid.getComponents();
     for (std::size_t i = 0; i < comps.size(); ++i) {
-        drawComponent(window, font, *comps[i], comps[i].get() == selectedComp, wiringStartPin);
+        drawComponent(window, font, *comps[i], comps[i].get() == selectedComp,
+                      wiringStartPin, selectedNodePin);
     }
 }

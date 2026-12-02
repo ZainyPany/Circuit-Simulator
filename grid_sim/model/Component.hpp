@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <ostream>
 #include <string>
 #include <vector>
 #include "grid_sim/model/Pin.hpp"
@@ -44,6 +45,8 @@ public:
 
     int getRow() const;
     int getCol() const;
+    std::string getCellId() const;
+    static std::string makeCellId(int row, int col);
     void setGridCell(int row, int col);
 
     HealthStatus getHealth() const;
@@ -60,4 +63,9 @@ public:
 
     // Pure virtual logic evaluation
     virtual void evaluate() = 0;
+
+    // Operator overloading: identity comparison by unique ID & stream output formatting
+    bool operator==(const Component& other) const;
+    bool operator!=(const Component& other) const;
+    friend std::ostream& operator<<(std::ostream& os, const Component& comp);
 };

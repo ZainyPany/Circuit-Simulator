@@ -1,4 +1,5 @@
 #include "grid_sim/model/Pin.hpp"
+#include <iomanip>
 
 // Initializes a pin with its direction (Input/Output), role (Signal/Vcc/Gnd),
 // human-readable label, and back-pointer to its owning Component.
@@ -97,4 +98,11 @@ Component* Pin::getOwner() const {
 // Updates the back-pointer to the owning Component (called when a Component is moved).
 void Pin::setOwner(Component* ownerComp) {
     owner = ownerComp;
+}
+
+// Stream insertion operator overload: prints pin label, voltage, and HIGH/LOW state (e.g. "AND Out Y: 5.0V [HIGH]").
+std::ostream& operator<<(std::ostream& os, const Pin& pin) {
+    os << pin.label << ": " << std::fixed << std::setprecision(1) << pin.voltage << "V "
+       << (pin.isHigh() ? "[HIGH]" : "[LOW]");
+    return os;
 }

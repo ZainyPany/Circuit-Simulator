@@ -106,6 +106,23 @@ DipICType DipIC::getICType() const { return icType; }
 // Returns true when Pin 14 has valid VCC (2.0V-5.5V), Pin 7 is grounded, and the chip is not burned out.
 bool DipIC::isPowered() const { return powered; }
 
+// Given a specific output Pin on this DIP IC (e.g., Gate 1 Out = Pin 3), returns ONLY that internal gate's
+// input Pin(s) (e.g., Pins 1 and 2) so TruthTable generation isolates just that node and ignores other gates on the chip.
+std::vector<const Pin*> DipIC::getUpstreamInputPinsFor(const Pin* outputPin) const {
+    std::vector<const Pin*> result;
+    if (outputPin == nullptr) return result;
+
+    for (std::size_t g = 0; g < pinMaps.size(); ++g) {
+        const DipGateMap& m = pinMaps[g];
+        if (getPin(static_cast<std::size_t>(m.out - 1)) == outputPin) {
+            if (m.in1 > 0) result.push_back(getPin(static_cast<std::size_t>(m.in1 - 1)));
+            if (m.in2 > 0) result.push_back(getPin(static_cast<std::size_t>(m.in2 - 1)));
+            return result;
+        }
+    }
+    return result;
+}
+
 // Checks overvoltage/weak-signal health and VCC/GND power; if powered, forwards pin inputs into
 // each internal LogicGate, evaluates it, and drives the corresponding IC output pins.
 void DipIC::evaluate() {

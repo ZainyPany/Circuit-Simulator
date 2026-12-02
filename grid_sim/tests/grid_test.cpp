@@ -1,5 +1,6 @@
 #include <cassert>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include "grid_sim/model/CircuitGrid.hpp"
 #include "grid_sim/model/DipIC.hpp"
@@ -146,10 +147,17 @@ static void testNewComponentsWireColorsAndTruthTable() {
     grid.simulate();
     assert(static_cast<LogicProbe*>(probe)->isHigh() == false);
 
-    // Generate truth table backwards from `probe` -> should discover btnA & btnB and compute XNOR!
-    TruthTableData tt = TruthTableGenerator::generate(grid, probe);
+    // Verify Cell IDs (A1..E5)
+    assert(btnA->getCellId() == "A1");
+    assert(btnB->getCellId() == "B1");
+    assert(probe->getCellId() == "A4");
+
+    // Generate truth table backwards from `probe`'s input pin -> should discover A1 & B1 and compute XNOR!
+    TruthTableData tt = TruthTableGenerator::generateForPin(grid, probe->getPin(0));
     assert(tt.hasTable());
     assert(tt.inputLabels.size() == 2);
+    assert(tt.inputLabels[0] == "A1");
+    assert(tt.inputLabels[1] == "B1");
     assert(tt.rows.size() == 4);
     assert(tt.activeRowIndex == 2); // (1, 0) is row index 2
     assert(tt.outputs[0] == true);  // 0 XNOR 0 = 1
@@ -173,7 +181,67 @@ static void testNewComponentsWireColorsAndTruthTable() {
     Component* ic74266 = grid.placeComponent(ComponentKind::IC74266, 4, 2);
     assert(ic74266 != nullptr && ic74266->getPinCount() == 14);
 
-    std::cout << "[PASS] New gates/ICs/Clock/Probe, 5-color wire cycle, and backward-DFS Truth Table\n";
+    std::cout << "[PASS] New gates/ICs/Clock/Probe, 5-color wire cycle, and pin-level Truth Table\n";
+}
+
+static void testDipICNodeIsolationTruthTable() {
+    CircuitGrid grid;
+    // Place 4 buttons and ONE 7408 AND DIP IC in cell C3 (row 2, col 2)
+    Component* a1 = grid.placeComponent(ComponentKind::PushButton, 0, 0); // A1
+    Component* b1 = grid.placeComponent(ComponentKind::PushButton, 1, 0); // B1
+    Component* d1 = grid.placeComponent(ComponentKind::PushButton, 3, 0); // D1
+    Component* e1 = grid.placeComponent(ComponentKind::PushButton, 4, 0); // E1
+    Component* ic = grid.placeComponent(ComponentKind::IC7408,     2, 2); // C3
+
+    assert(ic->getCellId() == "C3");
+    PowerSupply& ps = grid.getPowerSupply();
+    std::string err;
+
+    // Power the 7408 IC: Pin 14 = VCC, Pin 7 = GND
+    assert(grid.addWire(ps.getChannelPin(PowerSupply::FIXED_5V_INDEX), ic->getPin(13), err) != nullptr);
+    assert(grid.addWire(ps.getGndPin(), ic->getPin(6), err) != nullptr);
+
+    // Wire Gate 1 (Pins 1,2 -> Pin 3) to A1 & B1
+    assert(grid.addWire(a1->getPin(0), ic->getPin(0), err) != nullptr);
+    assert(grid.addWire(b1->getPin(0), ic->getPin(1), err) != nullptr);
+
+    // Wire Gate 2 (Pins 4,5 -> Pin 6) to D1 & E1
+    assert(grid.addWire(d1->getPin(0), ic->getPin(3), err) != nullptr);
+    assert(grid.addWire(e1->getPin(0), ic->getPin(4), err) != nullptr);
+
+    // Truth table for ONLY Pin 3 (index 2) must contain ONLY {A1, B1} (4 rows, NOT whole chip!)
+    TruthTableData ttGate1 = TruthTableGenerator::generateForPin(grid, ic->getPin(2));
+    assert(ttGate1.hasTable());
+    assert(ttGate1.inputLabels.size() == 2);
+    assert(ttGate1.inputLabels[0] == "A1");
+    assert(ttGate1.inputLabels[1] == "B1");
+    assert(ttGate1.rows.size() == 4);
+    assert(ttGate1.outputs[0] == false && ttGate1.outputs[1] == false &&
+           ttGate1.outputs[2] == false && ttGate1.outputs[3] == true);
+
+    // Truth table for ONLY Pin 6 (index 5) must contain ONLY {D1, E1} (4 rows, NOT whole chip!)
+    TruthTableData ttGate2 = TruthTableGenerator::generateForPin(grid, ic->getPin(5));
+    assert(ttGate2.hasTable());
+    assert(ttGate2.inputLabels.size() == 2);
+    assert(ttGate2.inputLabels[0] == "D1");
+    assert(ttGate2.inputLabels[1] == "E1");
+    assert(ttGate2.rows.size() == 4);
+    assert(ttGate2.outputs[3] == true);
+
+    std::cout << "[PASS] Pin-level Truth Table isolates single DIP IC gate node (excludes sibling gates)\n";
+
+    // Verify overloaded operators (==, !=, <<) on Component, Pin, Wire, and TruthTableData
+    assert(*a1 == *a1);
+    assert(*a1 != *b1);
+    assert(*grid.getWires()[0] == *grid.getWires()[0]);
+    assert(*grid.getWires()[0] != *grid.getWires()[1]);
+
+    std::ostringstream oss;
+    oss << *ic << " | " << *ic->getPin(2) << "\n" << ttGate1;
+    std::string printed = oss.str();
+    assert(printed.find("[C3] 7408 AND") != std::string::npos);
+    assert(printed.find("A1 B1 | OUT") != std::string::npos);
+    std::cout << "[PASS] Operator overloading (==, !=, << on Component, Pin, Wire, TruthTableData)\n";
 }
 
 int main() {
@@ -181,6 +249,7 @@ int main() {
     testAdjustableSupplyAndWarnings();
     testDipICInSingleCell();
     testNewComponentsWireColorsAndTruthTable();
+    testDipICNodeIsolationTruthTable();
     std::cout << "All grid_sim tests passed!\n";
     return 0;
 }

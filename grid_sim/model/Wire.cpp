@@ -95,3 +95,13 @@ bool Wire::isHigh() const { return sourcePin ? sourcePin->isHigh() : false; }
 
 // Returns true if the wire is carrying an unsafe overvoltage (> 5.5V).
 bool Wire::isOvervoltage() const { return sourcePin ? sourcePin->isOvervoltage() : false; }
+
+// Equality operator overload: two wires are equal if they connect the exact same source and destination pins.
+bool Wire::operator==(const Wire& other) const {
+    return sourcePin == other.sourcePin && destinationPin == other.destinationPin;
+}
+
+// Inequality operator overload: negation of Wire::operator==.
+bool Wire::operator!=(const Wire& other) const {
+    return !(*this == other);
+}

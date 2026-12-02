@@ -25,10 +25,11 @@ private:
     sf::FloatRect clearAllBtn;
     sf::FloatRect statusPanelBounds;
     sf::FloatRect truthTableBounds;
+    sf::FloatRect generateTableBtn;
 
-    // Selection, click-to-wire & live truth table state
+    // Selection, click-to-wire & explicit pin-level truth table state
     Component* selectedComponent;
-    Component* truthTableTarget;
+    Pin* selectedNodePin;
     Wire* selectedWire;
     Wire* hoveredWire;
     Pin* wiringStartPin;
@@ -38,9 +39,9 @@ private:
     bool feedbackIsError;
 
     bool loadSystemFont();
-    void refreshTruthTable();
     void handleLeftClick(sf::Vector2f pos);
     void handlePinClick(Pin* pin);
+    void handleGenerateTruthTable();
     void handleBackspaceDelete();
 
     void drawTopBar();

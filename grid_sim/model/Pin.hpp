@@ -1,4 +1,5 @@
 #pragma once
+#include <ostream>
 #include <string>
 
 class Component;
@@ -56,4 +57,7 @@ public:
     const std::string& getLabel() const;
     Component* getOwner() const;
     void setOwner(Component* ownerComp);
+
+    // Operator overloading: formats pin name, voltage, and logic state to an output stream
+    friend std::ostream& operator<<(std::ostream& os, const Pin& pin);
 };
