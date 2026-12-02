@@ -13,7 +13,7 @@ static std::string fmtV(float v) {
 // IONode
 // ============================================================================
 
-// Base constructor for all input/output devices (Switch, PushButton, LED).
+// Base constructor for all input/output devices (Switch, PushButton, ClockSource, LED, LogicProbe).
 IONode::IONode(const std::string& type, const std::string& label, int row, int col)
     : Component(type, label, row, col) {}
 
@@ -21,10 +21,10 @@ IONode::IONode(const std::string& type, const std::string& label, int row, int c
 IONode::~IONode() {}
 
 // ============================================================================
-// Switch & PushButton
+// Switch, PushButton & ClockSource
 // ============================================================================
 
-// Constructs a Toggle Switch (or base for PushButton) with 1 Output pin, initially OFF (0V).
+// Constructs a Toggle Switch (or base for PushButton/Clock) with 1 Output pin, initially OFF (0V).
 Switch::Switch(const std::string& type, const std::string& label, int row, int col)
     : IONode(type, label, row, col), active(false), supplyVoltage(VoltageRules::NOMINAL_5V) {
     addPin(Pin::Direction::Output, Pin::Role::Signal, label + " Out");
@@ -65,25 +65,56 @@ Pin* Switch::getOutputPin() const {
 PushButton::PushButton(int row, int col)
     : Switch("PUSH_BTN", "BTN", row, col) {}
 
+// Constructs a 1Hz Clock generator that automatically flips HIGH/LOW every 0.5 seconds.
+ClockSource::ClockSource(int row, int col, float periodSeconds)
+    : Switch("CLOCK", "CLK 1Hz", row, col),
+      halfPeriod(periodSeconds * 0.5f),
+      timer(0.0f),
+      running(true) {}
+
+// Advances the internal clock timer by dt seconds; flips state and returns true when a half-period elapses.
+bool ClockSource::tick(float dt) {
+    if (!running) return false;
+    timer += dt;
+    if (timer >= halfPeriod) {
+        timer -= halfPeriod;
+        active = !active;
+        return true;
+    }
+    return false;
+}
+
+// Returns true if the clock is actively oscillating (not paused).
+bool ClockSource::isRunning() const {
+    return running;
+}
+
+// Clicking the Clock pauses or resumes oscillation.
+void ClockSource::onClick() {
+    running = !running;
+}
+
 // ============================================================================
 // LED
 // ============================================================================
 
 // Helper: maps LED::Color enum to its short grid label.
 static std::string ledColorName(LED::Color c) {
-    if (c == LED::Color::Red)   return "RED LED";
-    if (c == LED::Color::Green) return "GRN LED";
-    return "BLU LED";
+    if (c == LED::Color::Red)    return "RED LED";
+    if (c == LED::Color::Green)  return "GRN LED";
+    if (c == LED::Color::Blue)   return "BLU LED";
+    return "YEL LED";
 }
 
-// Helper: returns realistic forward turn-on voltage per LED color (Red 1.8V, Green 2.2V, Blue 3.0V).
+// Helper: returns realistic forward turn-on voltage per LED color (Red 1.8V, Yellow 2.0V, Green 2.2V, Blue 3.0V).
 static float ledForwardVoltage(LED::Color c) {
-    if (c == LED::Color::Red)   return 1.8f;
-    if (c == LED::Color::Green) return 2.2f;
+    if (c == LED::Color::Red)    return 1.8f;
+    if (c == LED::Color::Yellow) return 2.0f;
+    if (c == LED::Color::Green)  return 2.2f;
     return 3.0f;
 }
 
-// Constructs a Red, Green, or Blue LED with 1 Input pin and its color-specific turn-on voltage.
+// Constructs a Red, Green, Blue, or Yellow LED with 1 Input pin and its color-specific turn-on voltage.
 LED::LED(Color ledColor, int row, int col)
     : IONode("LED", ledColorName(ledColor), row, col),
       color(ledColor),
@@ -92,7 +123,7 @@ LED::LED(Color ledColor, int row, int col)
     addPin(Pin::Direction::Input, Pin::Role::Signal, getLabel() + " In (+)");
 }
 
-// Returns the LED's color enum (Red, Green, or Blue).
+// Returns the LED's color enum (Red, Green, Blue, or Yellow).
 LED::Color LED::getColor() const { return color; }
 
 // Returns true if the LED is currently glowing.
@@ -133,6 +164,41 @@ void LED::evaluate() {
 
 // Returns this LED's single Input pin.
 Pin* LED::getInputPin() const {
+    std::vector<Pin*> ins = getInputPins();
+    return ins.empty() ? nullptr : ins[0];
+}
+
+// ============================================================================
+// LogicProbe
+// ============================================================================
+
+// Constructs a Digital Logic Probe with 1 Input pin to display live 1/0 and voltage on the grid.
+LogicProbe::LogicProbe(int row, int col)
+    : IONode("PROBE", "PROBE", row, col), high(false), measuredVoltage(0.0f) {
+    addPin(Pin::Direction::Input, Pin::Role::Signal, "Probe In");
+}
+
+// Returns true if the probed signal is TTL HIGH (>= 2.0V and not burned out).
+bool LogicProbe::isHigh() const { return high; }
+
+// Returns the measured analog voltage on the probe's input pin.
+float LogicProbe::getMeasuredVoltage() const { return measuredVoltage; }
+
+// Updates health warnings and reads the live voltage & binary logic level from the input pin.
+void LogicProbe::evaluate() {
+    updateHealthFromInputs();
+    Pin* in = getInputPin();
+    if (in == nullptr) {
+        high = false;
+        measuredVoltage = 0.0f;
+        return;
+    }
+    measuredVoltage = in->getVoltage();
+    high = (!isBurnedOut() && in->isHigh());
+}
+
+// Returns this probe's single Input pin.
+Pin* LogicProbe::getInputPin() const {
     std::vector<Pin*> ins = getInputPins();
     return ins.empty() ? nullptr : ins[0];
 }

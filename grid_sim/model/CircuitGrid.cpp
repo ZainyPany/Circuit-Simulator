@@ -2,7 +2,7 @@
 #include "grid_sim/model/IODevices.hpp"
 
 // Initializes an empty 5x5 grid with all cells set to nullptr and runs an initial simulation pass.
-CircuitGrid::CircuitGrid() {
+CircuitGrid::CircuitGrid() : nextWireColorIndex(0) {
     for (int r = 0; r < ROWS; ++r) {
         for (int c = 0; c < COLS; ++c) {
             cells[r][c] = nullptr;
@@ -82,8 +82,8 @@ bool CircuitGrid::removeComponent(Component* comp) {
     return false;
 }
 
-// Validates guardrails via Wire::canConnect() + single-driver check, creates a Wire between pins a and b,
-// and re-simulates. Writes the reason into errorOut and returns nullptr if blocked.
+// Validates guardrails via Wire::canConnect() + single-driver check, assigns the next cycling color (0..4),
+// creates a Wire between pins a and b, and re-simulates. Writes reason into errorOut if blocked.
 Wire* CircuitGrid::addWire(Pin* a, Pin* b, std::string& errorOut) {
     if (!Wire::canConnect(a, b, errorOut)) {
         return nullptr;
@@ -98,7 +98,10 @@ Wire* CircuitGrid::addWire(Pin* a, Pin* b, std::string& errorOut) {
         return nullptr;
     }
 
-    std::unique_ptr<Wire> w(new Wire(outPin, inPin));
+    int colorIdx = nextWireColorIndex;
+    nextWireColorIndex = (nextWireColorIndex + 1) % WIRE_COLOR_COUNT;
+
+    std::unique_ptr<Wire> w(new Wire(outPin, inPin, colorIdx));
     Wire* raw = w.get();
     wires.push_back(std::move(w));
     simulate();
@@ -118,10 +121,11 @@ bool CircuitGrid::removeWire(Wire* wire) {
     return false;
 }
 
-// Removes all components and wires from the 5x5 grid and resets simulation warnings.
+// Removes all components and wires from the 5x5 grid and resets wire color cycling & warnings.
 void CircuitGrid::clearAll() {
     wires.clear();
     components.clear();
+    nextWireColorIndex = 0;
     for (int r = 0; r < ROWS; ++r) {
         for (int c = 0; c < COLS; ++c) {
             cells[r][c] = nullptr;
@@ -130,13 +134,28 @@ void CircuitGrid::clearAll() {
     simulate();
 }
 
+// Advances every placed ClockSource by dt seconds; if any clock flipped state, re-simulates and returns true.
+bool CircuitGrid::tickClocks(float dt) {
+    bool anyToggled = false;
+    for (std::size_t i = 0; i < components.size(); ++i) {
+        ClockSource* clk = dynamic_cast<ClockSource*>(components[i].get());
+        if (clk != nullptr && clk->tick(dt)) {
+            anyToggled = true;
+        }
+    }
+    if (anyToggled) {
+        simulate();
+    }
+    return anyToggled;
+}
+
 // Core simulation step: updates PowerSupply pins, resets all input pins, runs 12 propagation passes
 // of Component::evaluate() + Wire::propagate() so chained gates settle, and collects active warnings.
 void CircuitGrid::simulate() {
     powerSupply.updatePins();
     float fixed5V = powerSupply.getFixed5VOutput();
 
-    // 1. Feed board's fixed 5V supply to Switches/PushButtons & reset all input pins
+    // 1. Feed board's fixed 5V supply to Switches/PushButtons/Clocks & reset all input pins
     for (std::size_t i = 0; i < components.size(); ++i) {
         Switch* sw = dynamic_cast<Switch*>(components[i].get());
         if (sw != nullptr) {

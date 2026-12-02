@@ -32,6 +32,29 @@ bool NotGate::computeOutput(const std::vector<bool>& inputs) const {
     return !inputs[0];
 }
 
+// Constructs a 2-input NAND gate at grid cell (row, col).
+NandGate::NandGate(int row, int col) : LogicGate("NAND", 2, "NAND", row, col) {}
+
+// NAND truth table: returns false only when ALL inputs are HIGH (1).
+bool NandGate::computeOutput(const std::vector<bool>& inputs) const {
+    if (inputs.empty()) return true;
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        if (!inputs[i]) return true;
+    }
+    return false;
+}
+
+// Constructs a 2-input NOR gate at grid cell (row, col).
+NorGate::NorGate(int row, int col) : LogicGate("NOR", 2, "NOR", row, col) {}
+
+// NOR truth table: returns true only when ALL inputs are LOW (0).
+bool NorGate::computeOutput(const std::vector<bool>& inputs) const {
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        if (inputs[i]) return false;
+    }
+    return true;
+}
+
 // Constructs a 2-input XOR gate at grid cell (row, col).
 XorGate::XorGate(int row, int col) : LogicGate("XOR", 2, "XOR", row, col) {}
 
@@ -44,13 +67,14 @@ bool XorGate::computeOutput(const std::vector<bool>& inputs) const {
     return result;
 }
 
-// Constructs a 2-input NOR gate at grid cell (row, col).
-NorGate::NorGate(int row, int col) : LogicGate("NOR", 2, "NOR", row, col) {}
+// Constructs a 2-input XNOR gate at grid cell (row, col).
+XnorGate::XnorGate(int row, int col) : LogicGate("XNOR", 2, "XNOR", row, col) {}
 
-// NOR truth table: returns true only when ALL inputs are LOW (0).
-bool NorGate::computeOutput(const std::vector<bool>& inputs) const {
+// XNOR truth table: returns true when both inputs match (A == B).
+bool XnorGate::computeOutput(const std::vector<bool>& inputs) const {
+    bool xorVal = false;
     for (std::size_t i = 0; i < inputs.size(); ++i) {
-        if (inputs[i]) return false;
+        xorVal = (xorVal != inputs[i]);
     }
-    return true;
+    return !xorVal;
 }

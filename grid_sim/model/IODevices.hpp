@@ -33,10 +33,25 @@ public:
     PushButton(int row = 0, int col = 0);
 };
 
+// Automatic 1Hz Clock generator (toggles every 0.5s; click to pause/resume)
+class ClockSource : public Switch {
+private:
+    float halfPeriod;
+    float timer;
+    bool running;
+
+public:
+    ClockSource(int row = 0, int col = 0, float periodSeconds = 1.0f);
+
+    bool tick(float dt);
+    bool isRunning() const;
+    void onClick() override;
+};
+
 // LED indicator with realistic forward voltage threshold and >5.5V burnout warning
 class LED : public IONode {
 public:
-    enum class Color { Red, Green, Blue };
+    enum class Color { Red, Green, Blue, Yellow };
 
 private:
     Color color;
@@ -49,6 +64,22 @@ public:
     Color getColor() const;
     bool isLit() const;
     float getForwardVoltage() const;
+
+    void evaluate() override;
+    Pin* getInputPin() const;
+};
+
+// Digital Logic Probe: displays big 1/0 and live voltage readout inside the cell
+class LogicProbe : public IONode {
+private:
+    bool high;
+    float measuredVoltage;
+
+public:
+    LogicProbe(int row = 0, int col = 0);
+
+    bool isHigh() const;
+    float getMeasuredVoltage() const;
 
     void evaluate() override;
     Pin* getInputPin() const;

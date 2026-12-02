@@ -1,22 +1,25 @@
 #include "grid_sim/ui/SimulatorApp.hpp"
 #include <iostream>
+#include "grid_sim/model/IODevices.hpp"
 #include "grid_sim/ui/DrawHelpers.hpp"
 
-// Initializes the 1280x730 SFML 3.0 window, loads system font, and positions the SideMenu,
-// 5x5 spaced GridRenderer, top-right PowerSupplyPanel, and bottom-right Status/Warnings panel.
+// Initializes the 1280x760 SFML 3.0 window, loads system font, and positions the SideMenu,
+// 5x5 spaced GridRenderer, top-right PowerSupplyPanel, Status/Warnings panel, and Truth Table panel.
 SimulatorApp::SimulatorApp()
     : fontLoaded(false),
-      sideMenu(10.0f, 62.0f, 212.0f, 656.0f),
-      supplyPanel(1014.0f, 62.0f, 256.0f, 292.0f),
-      gridRenderer(sf::FloatRect({234.0f, 62.0f}, {768.0f, 656.0f}), 122.0f, 104.0f, 24.0f, 24.0f),
+      sideMenu(10.0f, 62.0f, 212.0f, 686.0f),
+      supplyPanel(1014.0f, 62.0f, 256.0f, 258.0f),
+      gridRenderer(sf::FloatRect({234.0f, 62.0f}, {768.0f, 686.0f}), 122.0f, 108.0f, 24.0f, 24.0f),
       clearAllBtn({1142.0f, 11.0f}, {126.0f, 30.0f}),
-      statusPanelBounds({1014.0f, 366.0f}, {256.0f, 352.0f}),
+      statusPanelBounds({1014.0f, 328.0f}, {256.0f, 162.0f}),
+      truthTableBounds({1014.0f, 498.0f}, {256.0f, 250.0f}),
       selectedComponent(nullptr),
+      truthTableTarget(nullptr),
       selectedWire(nullptr),
       hoveredWire(nullptr),
       wiringStartPin(nullptr),
       hoveredPin(nullptr),
-      feedbackMessage("Select a component from the left menu, then click a grid cell."),
+      feedbackMessage("Select a component on the left, then click a grid cell."),
       feedbackIsError(false) {
     sf::ContextSettings settings;
     settings.antiAliasingLevel = 8;
@@ -26,6 +29,7 @@ SimulatorApp::SimulatorApp()
     window.setFramerateLimit(60);
 
     fontLoaded = loadSystemFont();
+    refreshTruthTable();
 }
 
 // Tries common Windows and Linux/WSL TrueType font paths so the UI renders reliably across OSes.
@@ -41,6 +45,11 @@ bool SimulatorApp::loadSystemFont() {
         if (font.openFromFile(paths[i])) return true;
     }
     return false;
+}
+
+// Recomputes the bottom-right Truth Table for the pinned output/gate component (via backward DFS).
+void SimulatorApp::refreshTruthTable() {
+    truthTable = TruthTableGenerator::generate(grid, truthTableTarget);
 }
 
 // Two-click wiring controller (no drag logic): first click remembers `wiringStartPin`,
@@ -62,6 +71,7 @@ void SimulatorApp::handlePinClick(Pin* pin) {
         feedbackMessage = "Connected: " + created->getSource()->getLabel() +
                           " -> " + created->getDestination()->getLabel();
         feedbackIsError = false;
+        refreshTruthTable();
     } else {
         feedbackMessage = err;
         feedbackIsError = true;
@@ -77,6 +87,7 @@ void SimulatorApp::handleBackspaceDelete() {
         selectedWire = nullptr;
         feedbackMessage = "Deleted selected wire.";
         feedbackIsError = false;
+        refreshTruthTable();
         return;
     }
 
@@ -84,12 +95,16 @@ void SimulatorApp::handleBackspaceDelete() {
         if (wiringStartPin != nullptr && wiringStartPin->getOwner() == selectedComponent) {
             wiringStartPin = nullptr;
         }
+        if (truthTableTarget == selectedComponent) {
+            truthTableTarget = nullptr;
+        }
         hoveredWire = nullptr;
         std::string name = selectedComponent->getLabel();
         grid.removeComponent(selectedComponent);
         selectedComponent = nullptr;
         feedbackMessage = "Deleted " + name + " and its attached wires.";
         feedbackIsError = false;
+        refreshTruthTable();
     }
 }
 
@@ -101,12 +116,14 @@ void SimulatorApp::handleLeftClick(sf::Vector2f pos) {
     if (clearAllBtn.contains(pos)) {
         grid.clearAll();
         selectedComponent = nullptr;
+        truthTableTarget = nullptr;
         selectedWire = nullptr;
         hoveredWire = nullptr;
         wiringStartPin = nullptr;
         hoveredPin = nullptr;
         feedbackMessage = "Cleared all components and wires.";
         feedbackIsError = false;
+        refreshTruthTable();
         return;
     }
 
@@ -132,6 +149,7 @@ void SimulatorApp::handleLeftClick(sf::Vector2f pos) {
     // 4. Power Supply voltage/toggle controls
     if (supplyPanel.handleClick(pos, grid.getPowerSupply())) {
         grid.simulate();
+        refreshTruthTable();
         feedbackMessage = "Updated bench power supply.";
         feedbackIsError = false;
         return;
@@ -169,6 +187,14 @@ void SimulatorApp::handleLeftClick(sf::Vector2f pos) {
             selectedWire = nullptr;
             existing->onClick();
             grid.simulate();
+
+            // Pin non-input nodes (Gates, DIP ICs, LEDs, Probes) as the active Truth Table target
+            // so toggling Buttons/Switches updates the highlighted live row without losing the table!
+            if (dynamic_cast<Switch*>(existing) == nullptr) {
+                truthTableTarget = existing;
+            }
+            refreshTruthTable();
+
             feedbackMessage = "Selected " + existing->getLabel() +
                               " at (" + std::to_string(row + 1) + "," + std::to_string(col + 1) +
                               "). Press Backspace to delete.";
@@ -181,6 +207,10 @@ void SimulatorApp::handleLeftClick(sf::Vector2f pos) {
             if (placed != nullptr) {
                 selectedComponent = placed;
                 selectedWire = nullptr;
+                if (dynamic_cast<Switch*>(placed) == nullptr) {
+                    truthTableTarget = placed;
+                }
+                refreshTruthTable();
                 feedbackMessage = "Placed " + placed->getLabel() +
                                   " at (" + std::to_string(row + 1) + "," + std::to_string(col + 1) + ").";
                 feedbackIsError = false;
@@ -205,8 +235,8 @@ void SimulatorApp::drawTopBar() {
 
     drawLeftText(window, font, "DIGITAL LOGIC CIRCUIT SIMULATOR", 18,
                  sf::Color(238, 242, 250), 18.0f, 26.0f);
-    drawLeftText(window, font, "5x5 Grid  |  Click Pin-to-Pin to Wire  |  Click Component or Wire + Backspace to Delete",
-                 12, sf::Color(155, 168, 195), 390.0f, 27.0f);
+    drawLeftText(window, font, "5x5 Grid  |  Click Pin-to-Pin to Wire  |  Click Gate/LED for Truth Table  |  Backspace: Delete",
+                 12, sf::Color(155, 168, 195), 375.0f, 27.0f);
 
     drawBox(window, clearAllBtn, sf::Color(140, 48, 48), sf::Color(215, 130, 130), 1.5f);
     drawCenteredText(window, font, "Clear All", 12, sf::Color::White,
@@ -234,86 +264,157 @@ static std::vector<std::string> wrapText(const std::string& text, std::size_t ma
     return lines;
 }
 
-// Renders the bottom-right panel showing: 1) Live Pin Probe, 2) Action/Guardrail feedback,
+// Renders the mid-right panel showing: 1) Live Pin Probe, 2) Action/Guardrail feedback,
 // and 3) Active Overvoltage Burnout / Under-Voltage electrical warnings.
 void SimulatorApp::drawStatusAndWarnings() {
     drawBox(window, statusPanelBounds, sf::Color(24, 28, 38), sf::Color(55, 62, 82), 1.5f);
 
-    sf::FloatRect header(statusPanelBounds.position, {statusPanelBounds.size.x, 30.0f});
+    sf::FloatRect header(statusPanelBounds.position, {statusPanelBounds.size.x, 26.0f});
     drawBox(window, header, sf::Color(32, 38, 52), sf::Color(55, 62, 82), 1.0f);
-    drawCenteredText(window, font, "STATUS & WARNINGS", 12, sf::Color(235, 240, 250),
+    drawCenteredText(window, font, "STATUS & WARNINGS", 11, sf::Color(235, 240, 250),
                      header.position.x + header.size.x * 0.5f,
                      header.position.y + header.size.y * 0.5f);
 
-    float x = statusPanelBounds.position.x + 12.0f;
-    float y = statusPanelBounds.position.y + 44.0f;
+    float x = statusPanelBounds.position.x + 10.0f;
+    float y = statusPanelBounds.position.y + 37.0f;
+    float maxY = statusPanelBounds.position.y + statusPanelBounds.size.y - 8.0f;
 
     // 1. Live Pin Probe
-    drawLeftText(window, font, "PIN PROBE:", 11, sf::Color(135, 175, 225), x, y);
-    y += 18.0f;
     if (hoveredPin != nullptr) {
         std::string dir = (hoveredPin->getDirection() == Pin::Direction::Output) ? "OUT" : "IN";
         std::string stateStr = hoveredPin->getRole() == Pin::Role::Gnd
-            ? (hoveredPin->isConnectedToGnd() ? "GND (0.0V)" : "OPEN")
-            : (formatVoltage(hoveredPin->getVoltage()) + (hoveredPin->isHigh() ? " [HIGH]" : " [LOW]"));
-        std::vector<std::string> pLines = wrapText(hoveredPin->getLabel() + " (" + dir + "): " + stateStr, 31);
-        for (std::size_t i = 0; i < pLines.size() && i < 3; ++i) {
-            drawLeftText(window, font, pLines[i], 11, sf::Color(225, 232, 245), x, y);
-            y += 16.0f;
+            ? (hoveredPin->isConnectedToGnd() ? "GND" : "OPEN")
+            : (formatVoltage(hoveredPin->getVoltage()) + (hoveredPin->isHigh() ? " [1]" : " [0]"));
+        std::vector<std::string> pLines = wrapText("Probe: " + hoveredPin->getLabel() + " (" + dir + ") " + stateStr, 33);
+        for (std::size_t i = 0; i < pLines.size() && i < 2; ++i) {
+            drawLeftText(window, font, pLines[i], 10, sf::Color(150, 220, 255), x, y);
+            y += 14.0f;
         }
     } else {
-        drawLeftText(window, font, "Hover any pin to inspect voltage.", 11, sf::Color(140, 150, 170), x, y);
-        y += 18.0f;
+        drawLeftText(window, font, "Probe: Hover any pin for voltage", 10, sf::Color(140, 150, 170), x, y);
+        y += 15.0f;
     }
 
-    y += 8.0f;
+    y += 4.0f;
     // 2. Last action / Guardrail feedback
-    drawLeftText(window, font, "ACTION / GUARDRAIL:", 11, sf::Color(135, 175, 225), x, y);
-    y += 18.0f;
     sf::Color msgCol = feedbackIsError ? sf::Color(255, 110, 110) : sf::Color(200, 215, 235);
-    std::vector<std::string> mLines = wrapText(feedbackMessage, 31);
-    for (std::size_t i = 0; i < mLines.size() && i < 4; ++i) {
-        drawLeftText(window, font, mLines[i], 11, msgCol, x, y);
-        y += 16.0f;
+    std::vector<std::string> mLines = wrapText(feedbackMessage, 33);
+    for (std::size_t i = 0; i < mLines.size() && i < 2; ++i) {
+        drawLeftText(window, font, mLines[i], 10, msgCol, x, y);
+        y += 14.0f;
     }
 
-    y += 10.0f;
-    // 3. Active Electrical Warnings (Overvoltage Burnout / Under-voltage)
+    y += 6.0f;
+    // 3. Active Electrical Warnings
     const std::vector<std::string>& warns = grid.getWarnings();
     sf::Color warnTitleCol = warns.empty() ? sf::Color(90, 210, 130) : sf::Color(255, 95, 95);
     drawLeftText(window, font,
-                 warns.empty() ? "HEALTH: ALL OK" : ("WARNINGS (" + std::to_string(warns.size()) + "):"),
-                 11, warnTitleCol, x, y);
-    y += 18.0f;
+                 warns.empty() ? "HEALTH: ALL OK (<=5.5V Safe)" : ("WARNINGS (" + std::to_string(warns.size()) + "):"),
+                 10, warnTitleCol, x, y);
+    y += 15.0f;
 
-    if (warns.empty()) {
-        drawLeftText(window, font, "TTL Safe: 2.0V-5.5V HIGH, <=0.8V LOW", 10, sf::Color(145, 160, 180), x, y);
-        y += 16.0f;
-        drawLeftText(window, font, ">5.5V triggers Overvoltage Burnout!", 10, sf::Color(145, 160, 180), x, y);
-    } else {
-        float maxY = statusPanelBounds.position.y + statusPanelBounds.size.y - 12.0f;
-        for (std::size_t w = 0; w < warns.size() && y < maxY; ++w) {
-            bool isBurn = (warns[w].find("BURNOUT") != std::string::npos ||
-                           warns[w].find("OVERVOLTAGE") != std::string::npos);
-            sf::Color wCol = isBurn ? sf::Color(255, 95, 95) : sf::Color(250, 195, 70);
-            std::vector<std::string> wLines = wrapText("! " + warns[w], 31);
-            for (std::size_t i = 0; i < wLines.size() && y < maxY; ++i) {
-                drawLeftText(window, font, wLines[i], 11, wCol, x, y);
-                y += 15.0f;
-            }
-            y += 4.0f;
+    for (std::size_t w = 0; w < warns.size() && y < maxY; ++w) {
+        bool isBurn = (warns[w].find("BURNOUT") != std::string::npos ||
+                       warns[w].find("OVERVOLTAGE") != std::string::npos);
+        sf::Color wCol = isBurn ? sf::Color(255, 95, 95) : sf::Color(250, 195, 70);
+        std::vector<std::string> wLines = wrapText("! " + warns[w], 33);
+        for (std::size_t i = 0; i < wLines.size() && y < maxY; ++i) {
+            drawLeftText(window, font, wLines[i], 10, wCol, x, y);
+            y += 13.0f;
         }
+        y += 2.0f;
     }
 }
 
-// Main 60 FPS application loop: polls mouse/keyboard events, dispatches interactions, and renders all panels.
+// Renders the bottom-right live Truth Table section for the selected Gate/LED/Probe,
+// highlighting the currently active input combination row in green.
+void SimulatorApp::drawTruthTablePanel() {
+    drawBox(window, truthTableBounds, sf::Color(24, 28, 38), sf::Color(55, 62, 82), 1.5f);
+
+    sf::FloatRect header(truthTableBounds.position, {truthTableBounds.size.x, 26.0f});
+    drawBox(window, header, sf::Color(32, 38, 52), sf::Color(55, 62, 82), 1.0f);
+    std::string title = truthTable.targetTitle.empty()
+                        ? "TRUTH TABLE"
+                        : ("TRUTH TABLE: " + truthTable.targetTitle);
+    drawCenteredText(window, font, title, 11, sf::Color(235, 240, 250),
+                     header.position.x + header.size.x * 0.5f,
+                     header.position.y + header.size.y * 0.5f);
+
+    float x = truthTableBounds.position.x + 12.0f;
+    float y = truthTableBounds.position.y + 38.0f;
+
+    if (!truthTable.hasTable()) {
+        std::vector<std::string> lines = wrapText(truthTable.statusNote, 32);
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            drawLeftText(window, font, lines[i], 11, sf::Color(150, 162, 185), x, y);
+            y += 16.0f;
+        }
+        return;
+    }
+
+    // Build table column X positions
+    std::size_t n = truthTable.inputLabels.size();
+    float tableW = truthTableBounds.size.x - 24.0f;
+    float colStep = tableW / static_cast<float>(n + 1);
+
+    // Column headers (A, B, ... | OUT)
+    for (std::size_t c = 0; c < n; ++c) {
+        drawCenteredText(window, font, truthTable.inputLabels[c], 11, sf::Color(140, 185, 240),
+                         x + (c + 0.5f) * colStep, y);
+    }
+    drawCenteredText(window, font, "OUT", 11, sf::Color(250, 210, 90),
+                     x + (n + 0.5f) * colStep, y);
+
+    // Header divider line
+    drawThickLine(window, {x, y + 10.0f}, {x + tableW, y + 10.0f}, 1.5f, sf::Color(65, 74, 96));
+
+    // Scale row spacing automatically so 2, 4, 8, or 16 rows all fit cleanly
+    std::size_t rowCount = truthTable.rows.size();
+    float availableH = truthTableBounds.position.y + truthTableBounds.size.y - (y + 18.0f);
+    float rowH = availableH / static_cast<float>(rowCount);
+    if (rowH > 22.0f) rowH = 22.0f;
+    unsigned int fontSize = (rowCount > 8) ? 10u : 11u;
+
+    float rowY = y + 14.0f;
+    for (std::size_t r = 0; r < rowCount; ++r) {
+        bool isActive = (static_cast<int>(r) == truthTable.activeRowIndex);
+        if (isActive) {
+            sf::FloatRect hl({x - 2.0f, rowY}, {tableW + 4.0f, rowH - 1.0f});
+            drawBox(window, hl, sf::Color(40, 105, 68, 175), sf::Color(90, 230, 135), 1.0f);
+        }
+
+        float cy = rowY + rowH * 0.5f;
+        for (std::size_t c = 0; c < n; ++c) {
+            bool bit = truthTable.rows[r][c];
+            drawCenteredText(window, font, bit ? "1" : "0", fontSize,
+                             isActive ? sf::Color::White : sf::Color(200, 210, 225),
+                             x + (c + 0.5f) * colStep, cy);
+        }
+
+        bool outBit = truthTable.outputs[r];
+        drawCenteredText(window, font, outBit ? "1" : "0", fontSize,
+                         outBit ? sf::Color(85, 245, 125) : sf::Color(150, 160, 180),
+                         x + (n + 0.5f) * colStep, cy);
+
+        rowY += rowH;
+    }
+}
+
+// Main 60 FPS application loop: ticks clocks, polls mouse/keyboard events, dispatches interactions, and renders all panels.
 int SimulatorApp::run() {
     if (!fontLoaded) {
         std::cerr << "Error: Could not load a system font.\n";
         return 1;
     }
 
+    sf::Clock frameClock;
+
     while (window.isOpen()) {
+        float dt = frameClock.restart().asSeconds();
+        if (grid.tickClocks(dt)) {
+            refreshTruthTable();
+        }
+
         while (auto event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>()) {
                 window.close();
@@ -356,6 +457,7 @@ int SimulatorApp::run() {
                           selectedComponent, selectedWire, hoveredWire, wiringStartPin);
         supplyPanel.draw(window, font, grid.getPowerSupply(), wiringStartPin);
         drawStatusAndWarnings();
+        drawTruthTablePanel();
         window.display();
     }
 

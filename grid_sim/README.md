@@ -19,12 +19,12 @@ Run from the root `Circuit-Simulator/` folder in **PowerShell** (close any open 
 
 ### Build & Launch GUI
 ```powershell
-g++ -std=c++17 -Wall -Wextra -I. grid_sim/main.cpp grid_sim/model/Pin.cpp grid_sim/model/Component.cpp grid_sim/model/Wire.cpp grid_sim/model/LogicGate.cpp grid_sim/model/Gates.cpp grid_sim/model/IODevices.cpp grid_sim/model/DipIC.cpp grid_sim/model/PowerSupply.cpp grid_sim/model/ComponentFactory.cpp grid_sim/model/CircuitGrid.cpp grid_sim/ui/DrawHelpers.cpp grid_sim/ui/SideMenu.cpp grid_sim/ui/PowerSupplyPanel.cpp grid_sim/ui/GridRenderer.cpp grid_sim/ui/SimulatorApp.cpp -lsfml-graphics -lsfml-window -lsfml-system -o grid_sim/grid_sim.exe; .\grid_sim\grid_sim.exe
+g++ -std=c++17 -Wall -Wextra -I. grid_sim/main.cpp grid_sim/model/Pin.cpp grid_sim/model/Component.cpp grid_sim/model/Wire.cpp grid_sim/model/LogicGate.cpp grid_sim/model/Gates.cpp grid_sim/model/IODevices.cpp grid_sim/model/DipIC.cpp grid_sim/model/PowerSupply.cpp grid_sim/model/ComponentFactory.cpp grid_sim/model/CircuitGrid.cpp grid_sim/model/TruthTable.cpp grid_sim/ui/DrawHelpers.cpp grid_sim/ui/SideMenu.cpp grid_sim/ui/PowerSupplyPanel.cpp grid_sim/ui/GridRenderer.cpp grid_sim/ui/SimulatorApp.cpp -lsfml-graphics -lsfml-window -lsfml-system -o grid_sim/grid_sim.exe; .\grid_sim\grid_sim.exe
 ```
 
 ### Run Headless Unit Tests (Pure C++17 — No SFML)
 ```powershell
-g++ -std=c++17 -Wall -Wextra -Wpedantic -I. grid_sim/tests/grid_test.cpp grid_sim/model/Pin.cpp grid_sim/model/Component.cpp grid_sim/model/Wire.cpp grid_sim/model/LogicGate.cpp grid_sim/model/Gates.cpp grid_sim/model/IODevices.cpp grid_sim/model/DipIC.cpp grid_sim/model/PowerSupply.cpp grid_sim/model/ComponentFactory.cpp grid_sim/model/CircuitGrid.cpp -o grid_sim/grid_test.exe; .\grid_sim\grid_test.exe
+g++ -std=c++17 -Wall -Wextra -Wpedantic -I. grid_sim/tests/grid_test.cpp grid_sim/model/Pin.cpp grid_sim/model/Component.cpp grid_sim/model/Wire.cpp grid_sim/model/LogicGate.cpp grid_sim/model/Gates.cpp grid_sim/model/IODevices.cpp grid_sim/model/DipIC.cpp grid_sim/model/PowerSupply.cpp grid_sim/model/ComponentFactory.cpp grid_sim/model/CircuitGrid.cpp grid_sim/model/TruthTable.cpp -o grid_sim/grid_test.exe; .\grid_sim\grid_test.exe
 ```
 
 ---
@@ -136,6 +136,15 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -I. grid_sim/tests/grid_test.cpp grid_si
   2. Calls `pin->resetInput()` on every input pin so disconnected pins never hold stale voltages.
   3. Runs **12 iterative passes** of: evaluate all `components[i]->evaluate()` → propagate all `wires[w]->propagate()`. This resolves arbitrary chains like `PowerSupply → Switch → 7408 → 7404 → LED` without needing topological sorting and safely stops if a user creates a feedback loop.
   4. Runs a final `evaluate()` pass and collects all active warnings.
+
+### Q9: "How do the 5 cycling wire colors and live Truth Table (backward DFS) work?"
+- **5 Distinct Cycling Wire Colors:**
+  - `CircuitGrid::nextWireColorIndex` cycles `0 → 1 → 2 → 3 → 4 → 0` each time `CircuitGrid::addWire()` creates a wire, storing `colorIndex` inside `Wire`.
+  - `GridRenderer::draw()` maps `colorIndex` to 5 distinct colors (**Cyan, Orange, Magenta, Lime Green, Yellow**), drawn bright & thick (`4.0 px`) when HIGH and dimmed (`55%`) when LOW, or **Red** when `> 5.5V` overvoltage.
+- **Live Truth Table via Backward DFS (`grid_sim/model/TruthTable.cpp`):**
+  - When you click any Gate, DIP IC, LED, or Logic Probe, `SimulatorApp` pins it as `truthTableTarget` and calls `TruthTableGenerator::generate(grid, target)`.
+  - **Backward DFS:** Walks backward from `target` through incoming `Wire`s to find all reachable leaf `Switch` / `PushButton` / `ClockSource` inputs (sorted top-to-bottom, left-to-right as `A`, `B`, `C`, `D`, capped at 4 inputs = max 16 rows).
+  - **Simulation Sweep:** Saves each leaf input's current state, tests all $2^N$ binary combinations via `grid.simulate()`, records the output, restores the original live states, and highlights the currently active row in green inside `SimulatorApp::drawTruthTablePanel()`.
 
 ---
 
@@ -263,6 +272,12 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -I. grid_sim/tests/grid_test.cpp grid_si
 | `clearAll()` | Wipes all components and wires. |
 | `simulate()` | Updates power supply, resets inputs, runs 12 propagation passes, and collects all active warnings. |
 | `getPowerSupply()` / `getComponents()` / `getWires()` / `getWarnings()` | Model accessors for the UI layer. |
+
+### `grid_sim/model/TruthTable.cpp`
+| Function | What It Does |
+|---|---|
+| `readTargetOutput(target)` *(static helper)* | Reads the boolean output of an `LED`, `LogicProbe`, `LogicGate`, or `DipIC`. |
+| `TruthTableGenerator::generate(grid, target)` | Runs backward DFS to find leaf `Switch`/`PushButton`/`ClockSource` inputs (up to 4), evaluates all $2^N$ combinations, restores live states, and returns `TruthTableData`. |
 
 ### `grid_sim/ui/DrawHelpers.cpp`
 | Function | What It Does |

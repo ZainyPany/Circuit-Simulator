@@ -11,20 +11,20 @@ PowerSupplyPanel::PowerSupplyPanel(float x, float y, float width, float height)
 void PowerSupplyPanel::buildLayout() {
     channelUI.clear();
     float x = panelBounds.position.x;
-    float y = panelBounds.position.y + 42.0f;
-    float rowH = 52.0f;
+    float y = panelBounds.position.y + 36.0f;
+    float rowH = 45.0f;
 
     for (int i = 0; i < PowerSupply::CHANNEL_COUNT; ++i) {
         ChannelControlRects r;
-        r.pinPos    = sf::Vector2f(x + 12.0f, y + 22.0f);
-        r.minusBtn  = sf::FloatRect({x + 76.0f,  y + 9.0f}, {24.0f, 26.0f});
-        r.plusBtn   = sf::FloatRect({x + 152.0f, y + 9.0f}, {24.0f, 26.0f});
-        r.toggleBtn = sf::FloatRect({x + 184.0f, y + 9.0f}, {58.0f, 26.0f});
+        r.pinPos    = sf::Vector2f(x + 12.0f, y + 20.0f);
+        r.minusBtn  = sf::FloatRect({x + 76.0f,  y + 8.0f}, {24.0f, 24.0f});
+        r.plusBtn   = sf::FloatRect({x + 152.0f, y + 8.0f}, {24.0f, 24.0f});
+        r.toggleBtn = sf::FloatRect({x + 184.0f, y + 8.0f}, {58.0f, 24.0f});
         channelUI.push_back(r);
         y += rowH;
     }
 
-    gndPinPos = sf::Vector2f(x + 12.0f, y + 18.0f);
+    gndPinPos = sf::Vector2f(x + 12.0f, y + 16.0f);
 }
 
 // Processes mouse clicks on channel ON/OFF toggles and [-] / [+] 0.5V adjustment buttons.
@@ -115,8 +115,8 @@ void PowerSupplyPanel::draw(sf::RenderWindow& window, const sf::Font& font,
         const ChannelControlRects& ui = channelUI[static_cast<std::size_t>(i)];
 
         // Subtle row separator card
-        sf::FloatRect rowCard({panelBounds.position.x + 22.0f, ui.pinPos.y - 20.0f},
-                              {panelBounds.size.x - 30.0f, 44.0f});
+        sf::FloatRect rowCard({panelBounds.position.x + 22.0f, ui.pinPos.y - 18.0f},
+                              {panelBounds.size.x - 30.0f, 38.0f});
         drawBox(window, rowCard, sf::Color(33, 38, 50), sf::Color(52, 58, 76), 1.0f);
 
         // Channel label

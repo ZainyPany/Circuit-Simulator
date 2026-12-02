@@ -1,5 +1,6 @@
 #include "grid_sim/ui/GridRenderer.hpp"
 #include <cmath>
+#include <cstdint>
 #include "grid_sim/model/DipIC.hpp"
 #include "grid_sim/model/IODevices.hpp"
 #include "grid_sim/ui/DrawHelpers.hpp"
@@ -365,8 +366,9 @@ void GridRenderer::drawComponent(sf::RenderWindow& window, const sf::Font& font,
         const LED* led = dynamic_cast<const LED*>(&comp);
         sf::Color onCol(255, 70, 70), offCol(115, 35, 35);
         if (led != nullptr) {
-            if (led->getColor() == LED::Color::Green) { onCol = sf::Color(70, 240, 110); offCol = sf::Color(30, 95, 45); }
-            if (led->getColor() == LED::Color::Blue)  { onCol = sf::Color(80, 165, 255); offCol = sf::Color(35, 65, 115); }
+            if (led->getColor() == LED::Color::Green)  { onCol = sf::Color(70, 240, 110); offCol = sf::Color(30, 95, 45); }
+            if (led->getColor() == LED::Color::Blue)   { onCol = sf::Color(80, 165, 255); offCol = sf::Color(35, 65, 115); }
+            if (led->getColor() == LED::Color::Yellow) { onCol = sf::Color(255, 225, 70); offCol = sf::Color(115, 100, 35); }
         }
         bool isLit = (led != nullptr && led->isLit());
 
@@ -392,6 +394,42 @@ void GridRenderer::drawComponent(sf::RenderWindow& window, const sf::Font& font,
         window.draw(bulb);
 
         drawCenteredText(window, font, comp.getLabel(), 11, sf::Color(225, 230, 240), center.x, cell.position.y + cell.size.y - 12.0f);
+        drawPinDot(window, pinPos, comp.getPin(0), comp.getPin(0) == selectedPin, 6.0f);
+    } else if (comp.getDeviceType() == "PROBE") {
+        const LogicProbe* probe = dynamic_cast<const LogicProbe*>(&comp);
+        bool high = (probe != nullptr && probe->isHigh());
+        float volts = (probe != nullptr) ? probe->getMeasuredVoltage() : 0.0f;
+
+        sf::Vector2f pinPos = pinScreenPosition(comp, 0);
+        drawThickLine(window, pinPos, center, 3.5f, sf::Color(175, 180, 192));
+
+        sf::FloatRect body({cell.position.x + 22.0f, cell.position.y + 18.0f},
+                           {cell.size.x - 36.0f, cell.size.y - 36.0f});
+        drawBox(window, body, sf::Color(22, 26, 36),
+                high ? sf::Color(70, 235, 110) : sf::Color(120, 130, 150), 2.0f);
+        drawCenteredText(window, font, high ? "1" : "0", 24,
+                         high ? sf::Color(70, 245, 115) : sf::Color(165, 175, 195),
+                         body.position.x + body.size.x * 0.5f, center.y - 8.0f);
+        drawCenteredText(window, font, formatVoltage(volts), 11, sf::Color(190, 205, 225),
+                         body.position.x + body.size.x * 0.5f, center.y + 18.0f);
+        drawPinDot(window, pinPos, comp.getPin(0), comp.getPin(0) == selectedPin, 6.0f);
+    } else if (comp.getDeviceType() == "CLOCK") {
+        const ClockSource* clk = dynamic_cast<const ClockSource*>(&comp);
+        bool on = (clk != nullptr && clk->isOn());
+        bool running = (clk != nullptr && clk->isRunning());
+        sf::Vector2f pinPos = pinScreenPosition(comp, 0);
+        drawThickLine(window, center, pinPos, 3.5f, sf::Color(175, 180, 192));
+
+        sf::FloatRect body({cell.position.x + 16.0f, cell.position.y + 20.0f},
+                           {cell.size.x - 38.0f, cell.size.y - 40.0f});
+        sf::Color fill = on ? sf::Color(35, 135, 150) : sf::Color(42, 62, 78);
+        drawBox(window, body, fill, sf::Color(120, 215, 240), 2.0f);
+        drawCenteredText(window, font, "CLK 1Hz", 12, sf::Color::White,
+                         body.position.x + body.size.x * 0.5f, center.y - 12.0f);
+        drawCenteredText(window, font, on ? "HIGH (1)" : "LOW (0)", 11, sf::Color(235, 248, 255),
+                         body.position.x + body.size.x * 0.5f, center.y + 4.0f);
+        drawCenteredText(window, font, running ? "running" : "paused", 9, sf::Color(195, 225, 235),
+                         body.position.x + body.size.x * 0.5f, center.y + 19.0f);
         drawPinDot(window, pinPos, comp.getPin(0), comp.getPin(0) == selectedPin, 6.0f);
     } else if (comp.getDeviceType() == "PUSH_BTN" || comp.getDeviceType() == "SWITCH") {
         const Switch* sw = dynamic_cast<const Switch*>(&comp);
@@ -448,7 +486,15 @@ void GridRenderer::draw(sf::RenderWindow& window, const sf::Font& font,
         }
     }
 
-    // 3. Draw all routed wires neatly in the corridor gaps
+    // 3. Draw all routed wires neatly in the corridor gaps using 5 distinct cycling colors
+    const sf::Color wirePalette[5] = {
+        sf::Color(70, 210, 255),  // 0: Cyan
+        sf::Color(255, 165, 55),  // 1: Orange
+        sf::Color(235, 105, 225), // 2: Magenta
+        sf::Color(110, 235, 95),  // 3: Lime Green
+        sf::Color(250, 230, 75)   // 4: Yellow
+    };
+
     const std::vector<std::unique_ptr<Wire>>& wires = grid.getWires();
     for (std::size_t i = 0; i < wires.size(); ++i) {
         const Wire* w = wires[i].get();
@@ -456,25 +502,31 @@ void GridRenderer::draw(sf::RenderWindow& window, const sf::Font& font,
         if (pts.size() < 2) continue;
 
         if (w == selectedWire) {
-            drawPolyline(window, pts, 7.5f, sf::Color(255, 215, 70));
+            drawPolyline(window, pts, 8.0f, sf::Color(255, 255, 255));
         } else if (w == hoveredWire) {
-            drawPolyline(window, pts, 6.5f, sf::Color(150, 215, 255, 190));
+            drawPolyline(window, pts, 6.8f, sf::Color(175, 225, 255, 190));
         }
 
-        sf::Color wireCol(135, 145, 165);
+        // Base color from the 5-color palette; bright & thick when HIGH/active, dimmed when LOW
+        sf::Color base = wirePalette[w->getColorIndex() % 5];
+        bool activeSignal = w->isHigh() ||
+                            (w->getSource()->getRole() == Pin::Role::Gnd && w->getSource()->isConnectedToGnd());
+
+        sf::Color wireCol = base;
+        float thickness = 4.0f;
         if (w->isOvervoltage()) {
-            wireCol = sf::Color(255, 65, 65);
-        } else if (w->getSource()->getRole() == Pin::Role::Gnd) {
-            wireCol = sf::Color(80, 125, 200);
-        } else if (w->getSource()->getRole() == Pin::Role::Vcc) {
-            wireCol = w->isHigh() ? sf::Color(235, 95, 75) : sf::Color(115, 60, 60);
-        } else if (w->isHigh()) {
-            wireCol = sf::Color(70, 235, 110);
-        } else if (w->getSource()->isUndefined()) {
-            wireCol = sf::Color(245, 190, 60);
+            wireCol = sf::Color(255, 55, 55); // Red danger highlight for >5.5V
+            thickness = 4.5f;
+        } else if (!activeSignal) {
+            wireCol = sf::Color(
+                static_cast<std::uint8_t>(base.r * 0.55f),
+                static_cast<std::uint8_t>(base.g * 0.55f),
+                static_cast<std::uint8_t>(base.b * 0.55f)
+            );
+            thickness = 3.0f;
         }
 
-        drawPolyline(window, pts, 3.5f, wireCol);
+        drawPolyline(window, pts, thickness, wireCol);
     }
 
     // 4. Draw all placed components & their pins on top

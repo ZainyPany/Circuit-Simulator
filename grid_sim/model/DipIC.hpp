@@ -9,8 +9,10 @@ enum class DipICType {
     IC7408_AND,
     IC7432_OR,
     IC7404_NOT,
+    IC7400_NAND,
+    IC7402_NOR,
     IC7486_XOR,
-    IC7402_NOR
+    IC74266_XNOR
 };
 
 struct DipGateMap {

@@ -7,22 +7,29 @@ enum class ComponentKind {
     // Inputs
     PushButton,
     ToggleSwitch,
+    Clock1Hz,
     // Single Logic Gates
     AndGate,
     OrGate,
     NotGate,
-    XorGate,
+    NandGate,
     NorGate,
+    XorGate,
+    XnorGate,
     // 14-Pin DIP ICs
     IC7408,
     IC7432,
     IC7404,
-    IC7486,
+    IC7400,
     IC7402,
+    IC7486,
+    IC74266,
     // Outputs
     RedLED,
     GreenLED,
-    BlueLED
+    BlueLED,
+    YellowLED,
+    LogicProbe
 };
 
 // Factory isolating concrete component construction (Dependency Inversion + Open/Closed).

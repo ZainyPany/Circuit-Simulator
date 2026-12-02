@@ -13,6 +13,7 @@ class CircuitGrid {
 public:
     static const int ROWS = 5;
     static const int COLS = 5;
+    static const int WIRE_COLOR_COUNT = 5;
 
 private:
     Component* cells[ROWS][COLS];
@@ -20,6 +21,7 @@ private:
     std::vector<std::unique_ptr<Wire>> wires;
     PowerSupply powerSupply;
     std::vector<std::string> warnings;
+    int nextWireColorIndex;
 
     bool isValidCell(int row, int col) const;
     bool inputAlreadyDriven(const Pin* inputPin) const;
@@ -35,6 +37,8 @@ public:
     bool removeWire(Wire* wire);
     void clearAll();
 
+    // Advances all placed ClockSource components; re-simulates and returns true if any toggled.
+    bool tickClocks(float dt);
     void simulate();
 
     PowerSupply& getPowerSupply();

@@ -4,11 +4,13 @@
 // Helper: maps a DipICType enum to its standard 74xx chip name.
 static std::string dipLabel(DipICType t) {
     switch (t) {
-        case DipICType::IC7408_AND: return "7408 AND";
-        case DipICType::IC7432_OR:  return "7432 OR";
-        case DipICType::IC7404_NOT: return "7404 NOT";
-        case DipICType::IC7486_XOR: return "7486 XOR";
-        case DipICType::IC7402_NOR: return "7402 NOR";
+        case DipICType::IC7408_AND:   return "7408 AND";
+        case DipICType::IC7432_OR:    return "7432 OR";
+        case DipICType::IC7404_NOT:   return "7404 NOT";
+        case DipICType::IC7400_NAND:  return "7400 NAND";
+        case DipICType::IC7402_NOR:   return "7402 NOR";
+        case DipICType::IC7486_XOR:   return "7486 XOR";
+        case DipICType::IC74266_XNOR: return "74266 XNOR";
     }
     return "DIP IC";
 }
@@ -42,7 +44,17 @@ void DipIC::buildInternalStructure() {
             pinMaps.push_back(norMap[i]);
             internalGates.push_back(std::unique_ptr<LogicGate>(new NorGate()));
         }
+    } else if (icType == DipICType::IC74266_XNOR) {
+        // Real 74266 Quad 2-Input XNOR pinout: outputs on pins 3, 4, 10, 11
+        const DipGateMap xnorMap[4] = {
+            {1, 2, 3}, {5, 6, 4}, {8, 9, 10}, {12, 13, 11}
+        };
+        for (int i = 0; i < 4; ++i) {
+            pinMaps.push_back(xnorMap[i]);
+            internalGates.push_back(std::unique_ptr<LogicGate>(new XnorGate()));
+        }
     } else {
+        // Standard quad pinout: 7408 (AND), 7432 (OR), 7400 (NAND), 7486 (XOR)
         const DipGateMap quadMap[4] = {
             {1, 2, 3}, {4, 5, 6}, {9, 10, 8}, {12, 13, 11}
         };
@@ -52,6 +64,8 @@ void DipIC::buildInternalStructure() {
                 internalGates.push_back(std::unique_ptr<LogicGate>(new AndGate()));
             } else if (icType == DipICType::IC7432_OR) {
                 internalGates.push_back(std::unique_ptr<LogicGate>(new OrGate()));
+            } else if (icType == DipICType::IC7400_NAND) {
+                internalGates.push_back(std::unique_ptr<LogicGate>(new NandGate()));
             } else {
                 internalGates.push_back(std::unique_ptr<LogicGate>(new XorGate()));
             }

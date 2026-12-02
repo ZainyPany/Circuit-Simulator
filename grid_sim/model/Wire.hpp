@@ -2,15 +2,16 @@
 #include <string>
 #include "grid_sim/model/Pin.hpp"
 
-// Wire aggregates two non-owning Pin* pointers (Output -> Input)
-// and enforces electrical safety guardrails.
+// Wire aggregates two non-owning Pin* pointers (Output -> Input),
+// enforces electrical safety guardrails, and stores its palette color index (0..4).
 class Wire {
 private:
     Pin* sourcePin;
     Pin* destinationPin;
+    int colorIndex; // 0..4 cycling across 5 distinct wire colors
 
 public:
-    Wire(Pin* source, Pin* destination);
+    Wire(Pin* source, Pin* destination, int colorIdx = 0);
 
     // Safety guardrails: validates Output <-> Input and prevents power shorts
     static bool canConnect(const Pin* a, const Pin* b, std::string& reasonOut);
@@ -19,6 +20,7 @@ public:
 
     Pin* getSource() const;
     Pin* getDestination() const;
+    int getColorIndex() const;
     float getVoltage() const;
     bool isHigh() const;
     bool isOvervoltage() const;

@@ -2,8 +2,9 @@
 #include <stdexcept>
 
 // Constructs a Wire after checking safety guardrails, normalizing direction so sourcePin is always Output -> destinationPin is Input.
-Wire::Wire(Pin* source, Pin* destination)
-    : sourcePin(source), destinationPin(destination) {
+Wire::Wire(Pin* source, Pin* destination, int colorIdx)
+    : sourcePin(source), destinationPin(destination), colorIndex(colorIdx % 5) {
+    if (colorIndex < 0) colorIndex = 0;
     std::string reason;
     if (!canConnect(source, destination, reason)) {
         throw std::invalid_argument(reason);
@@ -82,6 +83,9 @@ Pin* Wire::getSource() const { return sourcePin; }
 
 // Returns the non-owning Input pin pointer (Aggregation).
 Pin* Wire::getDestination() const { return destinationPin; }
+
+// Returns this wire's assigned color palette index (0..4).
+int Wire::getColorIndex() const { return colorIndex; }
 
 // Returns the voltage currently carried by this wire.
 float Wire::getVoltage() const { return sourcePin ? sourcePin->getVoltage() : 0.0f; }

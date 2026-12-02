@@ -1,7 +1,7 @@
 #include "grid_sim/ui/SideMenu.hpp"
 #include "grid_sim/ui/DrawHelpers.hpp"
 
-// Initializes the left component palette panel at (x, y) with given width/height and builds its button list.
+// Initializes the left component palette panel at (x, y) with given width/height and builds its 2-column menu.
 SideMenu::SideMenu(float x, float y, float width, float height)
     : panelBounds({x, y}, {width, height}),
       hasSelection(false),
@@ -9,63 +9,75 @@ SideMenu::SideMenu(float x, float y, float width, float height)
     buildLayout();
 }
 
-// Populates the vertical list of category headers (INPUTS, LOGIC GATES, 14-PIN DIP ICs, OUTPUTS)
-// and computes exact clickable sf::FloatRect bounds for every sub-item.
+// Populates the 2-column categorized palette (INPUTS, LOGIC GATES, 14-PIN DIP ICs, OUTPUTS)
+// and computes exact clickable sf::FloatRect bounds for all 22 components.
 void SideMenu::buildLayout() {
     items.clear();
-    float x = panelBounds.position.x + 12.0f;
-    float w = panelBounds.size.x - 24.0f;
-    float y = panelBounds.position.y + 12.0f;
+    float x = panelBounds.position.x + 10.0f;
+    float fullW = panelBounds.size.x - 20.0f;
+    float colGap = 6.0f;
+    float halfW = (fullW - colGap) * 0.5f;
+    float y = panelBounds.position.y + 10.0f;
 
     // Top button to switch back to pure Select / Wire mode (no placement)
-    pointerModeBtn = sf::FloatRect({x, y}, {w, 30.0f});
-    y += 40.0f;
+    pointerModeBtn = sf::FloatRect({x, y}, {fullW, 28.0f});
+    y += 36.0f;
 
     auto addHeader = [&](const std::string& title) {
         MenuItem h;
         h.isHeader = true;
         h.label = title;
         h.kind = ComponentKind::PushButton;
-        h.bounds = sf::FloatRect({x, y}, {w, 20.0f});
+        h.bounds = sf::FloatRect({x, y}, {fullW, 18.0f});
         items.push_back(h);
-        y += 23.0f;
+        y += 21.0f;
     };
 
-    auto addItem = [&](ComponentKind kind) {
-        MenuItem item;
-        item.isHeader = false;
-        item.label = ComponentFactory::displayName(kind);
-        item.kind = kind;
-        item.bounds = sf::FloatRect({x + 6.0f, y}, {w - 6.0f, 27.0f});
-        items.push_back(item);
-        y += 30.0f;
+    auto addGrid = [&](const std::vector<ComponentKind>& kinds) {
+        for (std::size_t i = 0; i < kinds.size(); ++i) {
+            int col = static_cast<int>(i % 2);
+            float bx = x + col * (halfW + colGap);
+            MenuItem item;
+            item.isHeader = false;
+            item.label = ComponentFactory::displayName(kinds[i]);
+            item.kind = kinds[i];
+            item.bounds = sf::FloatRect({bx, y}, {halfW, 25.0f});
+            items.push_back(item);
+            if (col == 1 || i + 1 == kinds.size()) {
+                y += 28.0f;
+            }
+        }
+        y += 6.0f;
     };
 
     addHeader("INPUTS");
-    addItem(ComponentKind::PushButton);
-    addItem(ComponentKind::ToggleSwitch);
-    y += 6.0f;
+    addGrid({
+        ComponentKind::PushButton, ComponentKind::ToggleSwitch,
+        ComponentKind::Clock1Hz
+    });
 
     addHeader("LOGIC GATES");
-    addItem(ComponentKind::AndGate);
-    addItem(ComponentKind::OrGate);
-    addItem(ComponentKind::NotGate);
-    addItem(ComponentKind::XorGate);
-    addItem(ComponentKind::NorGate);
-    y += 6.0f;
+    addGrid({
+        ComponentKind::AndGate,  ComponentKind::OrGate,
+        ComponentKind::NotGate,  ComponentKind::NandGate,
+        ComponentKind::NorGate,  ComponentKind::XorGate,
+        ComponentKind::XnorGate
+    });
 
     addHeader("14-PIN DIP ICs");
-    addItem(ComponentKind::IC7408);
-    addItem(ComponentKind::IC7432);
-    addItem(ComponentKind::IC7404);
-    addItem(ComponentKind::IC7486);
-    addItem(ComponentKind::IC7402);
-    y += 6.0f;
+    addGrid({
+        ComponentKind::IC7408,  ComponentKind::IC7432,
+        ComponentKind::IC7404,  ComponentKind::IC7400,
+        ComponentKind::IC7402,  ComponentKind::IC7486,
+        ComponentKind::IC74266
+    });
 
     addHeader("OUTPUTS");
-    addItem(ComponentKind::RedLED);
-    addItem(ComponentKind::GreenLED);
-    addItem(ComponentKind::BlueLED);
+    addGrid({
+        ComponentKind::RedLED,    ComponentKind::GreenLED,
+        ComponentKind::BlueLED,   ComponentKind::YellowLED,
+        ComponentKind::LogicProbe
+    });
 }
 
 // Handles mouse clicks inside the left menu: toggles placement selection for clicked items
@@ -108,7 +120,7 @@ ComponentKind SideMenu::getSelectedKind() const {
     return selectedKind;
 }
 
-// Draws the left menu panel, Select/Wire button, category headers, and highlighted component buttons.
+// Draws the left menu panel, Select/Wire button, 2-column component buttons, and 5-wire-color legend.
 void SideMenu::draw(sf::RenderWindow& window, const sf::Font& font) const {
     drawBox(window, panelBounds, sf::Color(24, 28, 38), sf::Color(48, 54, 70), 1.5f);
 
@@ -131,9 +143,26 @@ void SideMenu::draw(sf::RenderWindow& window, const sf::Font& font) const {
             sf::Color fill = active ? sf::Color(55, 115, 85) : sf::Color(38, 43, 56);
             sf::Color border = active ? sf::Color(100, 235, 150) : sf::Color(62, 68, 86);
             drawBox(window, item.bounds, fill, border, active ? 2.0f : 1.0f);
-            drawLeftText(window, font, item.label, 12, sf::Color(232, 236, 245),
-                         item.bounds.position.x + 10.0f,
-                         item.bounds.position.y + item.bounds.size.y * 0.5f);
+            drawCenteredText(window, font, item.label, 11, sf::Color(232, 236, 245),
+                             item.bounds.position.x + item.bounds.size.x * 0.5f,
+                             item.bounds.position.y + item.bounds.size.y * 0.5f);
         }
+    }
+
+    // Compact 5-color wire cycle legend at bottom of left panel
+    float legY = panelBounds.position.y + panelBounds.size.y - 46.0f;
+    float legX = panelBounds.position.x + 12.0f;
+    drawLeftText(window, font, "WIRE COLORS (AUTO-CYCLE):", 10, sf::Color(145, 160, 185), legX, legY);
+
+    const sf::Color wirePalette[5] = {
+        sf::Color(70, 210, 255),  // Cyan
+        sf::Color(255, 165, 55),  // Orange
+        sf::Color(235, 105, 225), // Magenta
+        sf::Color(110, 235, 95),  // Lime
+        sf::Color(250, 230, 75)   // Yellow
+    };
+    for (int i = 0; i < 5; ++i) {
+        sf::FloatRect swatch({legX + i * 38.0f, legY + 14.0f}, {32.0f, 12.0f});
+        drawBox(window, swatch, wirePalette[i], sf::Color(220, 225, 235), 1.0f);
     }
 }
